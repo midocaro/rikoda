@@ -356,7 +356,7 @@
       color: #dbeafe;
     }
 
-    /* 音符編集モーダル */
+    /* 音符編集バー */
     .edit-bar {
       display: none;
       margin-top: 10px;
@@ -452,7 +452,7 @@
           <input type="password" id="apiKeyInput" placeholder="AIzaSy..." style="flex:1;" />
           <button class="btn btn-primary btn-sm" id="btnSaveApi">保存</button>
         </div>
-        <div style="font-size:0.74rem; color:#64748b; margin-top:4px;">※ブラウザ内(localStorage)のみに保存されます。</div>
+        <div style="font-size:0.74rem; color:#64748b; margin-top:4px;">※ブラウザ内(localStorage)のみに保存されます。利用可能モデルを自動選択します。</div>
       </div>
       <div class="setting-item">
         <label>マイク感度（ノイズしきい値）: <span id="threshVal">0.020</span></label>
@@ -547,7 +547,7 @@
 
 <div id="loadingOverlay">
   <div class="spinner"></div>
-  <div>AIが楽譜を読み取っています...</div>
+  <div id="loadingText">AIが楽譜を読み取っています...</div>
 </div>
 
 <footer class="ksystem-footer">
@@ -645,7 +645,6 @@ function createFingeringSVG(noteKey, isLarge = true) {
   }
 
   const holes = NOTE_DEFS[noteKey][systemType];
-  // 座標定義: [cx, cy, r, label]
   const coords = [
     [24,  28, 10, "裏"], // 0: 親指
     [68,  34, 10, "1"],  // 1: 左人
@@ -658,31 +657,19 @@ function createFingeringSVG(noteKey, isLarge = true) {
   ];
 
   let svg = `<svg width="${w}" height="${h}" viewBox="0 0 120 240">`;
-  // リコーダー本体シルエット
   svg += `<rect x="46" y="10" width="44" height="216" rx="18" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>`;
-  // 左手・右手区切り線
   svg += `<line x1="38" y1="105" x2="98" y2="105" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>`;
   svg += `<text x="106" y="64" font-size="10" fill="#64748b" font-weight="bold">左</text>`;
   svg += `<text x="106" y="166" font-size="10" fill="#64748b" font-weight="bold">右</text>`;
 
-  // 半開用クリップパス
-  svg += `<defs>
-    <clipPath id="halfClip_${isLarge ? 'L' : 'S'}">
-      <rect x="0" y="0" width="24" height="240"/>
-    </clipPath>
-  </defs>`;
-
   holes.forEach((val, idx) => {
-    const [cx, cy, r, lbl] = coords[idx];
+    const [cx, cy, r] = coords[idx];
     if (val === 1) {
-      // 全閉
       svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>`;
     } else if (val === 0.5) {
-      // 半開（サミング）
       svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
       svg += `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} Z" fill="#1e293b"/>`;
     } else {
-      // 開放
       svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="#475569" stroke-width="2"/>`;
     }
     if (idx === 0) {
@@ -753,7 +740,6 @@ function advanceNote() {
   holdCount = 0;
   holdMeterFill.style.width = "0%";
 
-  // 次の音が同じ音名なら、一度息を切る（タンギング）のを待つ
   if (currentIndex < notes.length && notes[currentIndex] === prevNote) {
     needSilenceBeforeNext = true;
   } else {
@@ -767,7 +753,6 @@ function advanceNote() {
 
 /**
  * Web Audio API によるピッチ検出（ソプラノリコーダー用自己相関法）
- * ※ソプラノリコーダーの実音は記譜の1オクターブ上（C6=1046.5Hz〜）で鳴る
  */
 function autoCorrelate(buf, sampleRate) {
   let rms = 0;
@@ -777,7 +762,6 @@ function autoCorrelate(buf, sampleRate) {
   rms = Math.sqrt(rms / buf.length);
   if (rms < rmsThreshold) return { freq: -1, rms };
 
-  // ソプラノリコーダーの実音帯域（約900Hz〜4000Hz）に探索範囲を限定して高速・高精度化
   const minLag = Math.floor(sampleRate / 4000);
   const maxLag = Math.floor(sampleRate / 900);
 
@@ -808,7 +792,6 @@ function autoCorrelate(buf, sampleRate) {
 }
 
 function freqToWrittenMidi(freq) {
-  // 実音MIDI番号から1オクターブ(-12)引いて記譜MIDI番号に変換
   const actualMidi = Math.round(12 * Math.log2(freq / 440) + 69);
   return actualMidi - 12;
 }
@@ -832,7 +815,6 @@ function detectLoop() {
     detectedNoteDisplay.style.color = "#94a3b8";
     holdCount = Math.max(0, holdCount - 1);
     holdMeterFill.style.width = `${(holdCount / HOLD_TARGET) * 100}%`;
-    // 無音（息継ぎ）を検知したら同音連打ロック解除
     if (needSilenceBeforeNext) {
       needSilenceBeforeNext = false;
     }
@@ -901,6 +883,59 @@ async function toggleMic() {
 }
 
 /**
+ * 利用可能なGeminiモデル候補をAPIキーから自動取得（404対策）
+ */
+async function resolveModelCandidates(apiKey) {
+  const fallbackList = [
+    "models/gemini-2.5-flash",
+    "models/gemini-3-flash-preview",
+    "models/gemini-2.0-flash",
+    "models/gemini-flash-latest"
+  ];
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) return fallbackList;
+
+    const data = await res.json();
+    const usable = (data.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes("generateContent") &&
+        m.name.toLowerCase().includes("gemini")
+      )
+      .map(m => m.name);
+
+    if (usable.length === 0) return fallbackList;
+
+    // Flash系モデルを優先順位順に並べる
+    const priorityKeywords = [
+      "gemini-3-flash",
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "flash",
+      "gemini-3-pro",
+      "gemini-2.5-pro",
+      "pro"
+    ];
+
+    const sorted = [];
+    for (const kw of priorityKeywords) {
+      for (const name of usable) {
+        if (name.toLowerCase().includes(kw) && !sorted.includes(name)) {
+          sorted.push(name);
+        }
+      }
+    }
+    return sorted.length > 0 ? sorted : usable;
+  } catch (e) {
+    return fallbackList;
+  }
+}
+
+/**
  * Gemini API による楽譜画像解析
  */
 async function analyzeScoreImage(file) {
@@ -912,40 +947,63 @@ async function analyzeScoreImage(file) {
   }
 
   const overlay = document.getElementById("loadingOverlay");
+  const loadingText = document.getElementById("loadingText");
   overlay.classList.add("show");
 
   try {
-    const base64Data = await fileToBase64(file);
-    const mimeType = file.type || "image/jpeg";
+    loadingText.textContent = "画像を最適化しています...";
+    const { base64Data, mimeType } = await fileToResizedBase64(file, 1280);
+
+    loadingText.textContent = "利用可能なAIモデルを確認中...";
+    const candidates = await resolveModelCandidates(apiKey);
 
     const prompt = `あなたは音楽教育の専門家です。添付された楽譜画像（単旋律・ソプラノリコーダー用）の音符を左から順に読み取り、科学ピッチ表記（C5=低いド, D5=レ, E5=ミ, F5=ファ, G5=ソ, A5=ラ, B5=シ, C6=高いド, D6=高いレ, E6=高いミ, F6=高いファ, G6=高いソ）のJSON配列のみを出力してください。
 休符は無視し、タイでつながった音は1つにまとめてください。
 余計な解説やマークダウンは不要です。出力例: ["C5","D5","E5","C5"]`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mimeType, data: base64Data } }
-            ]
-          }]
-        })
-      }
-    );
+    let lastError = null;
+    let rawText = null;
 
-    if (!res.ok) {
-      throw new Error(`APIエラー (${res.status}): APIキーまたは通信状態を確認してください`);
+    for (const modelName of candidates) {
+      loadingText.textContent = `AIが楽譜を読み取っています... (${modelName.replace("models/", "")})`;
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: mimeType, data: base64Data } }
+              ]
+            }]
+          })
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        break;
+      } else {
+        const errBody = await res.json().catch(() => ({}));
+        const detail = errBody?.error?.message || `HTTP ${res.status}`;
+        lastError = new Error(`${modelName}: ${detail}`);
+        // 404（モデル未対応）の場合は次の候補モデルを自動試行
+        if (res.status === 404) continue;
+        // 400/403などAPIキー自体のエラーは即座に通知
+        throw lastError;
+      }
     }
 
-    const data = await res.json();
-    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+    if (rawText === null) {
+      throw lastError || new Error("利用可能なGeminiモデルが見つかりませんでした。");
+    }
+
     const cleaned = rawText.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(cleaned);
+    const jsonMatch = cleaned.match(/\[[\s\S]*\]/);
+    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
 
     const validNotes = parsed.filter(n => NOTE_DEFS[n]);
     if (validNotes.length === 0) {
@@ -965,10 +1023,40 @@ async function analyzeScoreImage(file) {
   }
 }
 
-function fileToBase64(file) {
+/**
+ * スマホ撮影画像を長辺maxDim以内にリサイズしてBase64化
+ */
+function fileToResizedBase64(file, maxDim = 1280) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        resolve({
+          base64Data: dataUrl.split(",")[1],
+          mimeType: "image/jpeg"
+        });
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
