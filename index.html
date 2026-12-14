@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>リコーダー練習アプリVer8.1</title>
+  <title>リコーダー練習アプリVer8.2</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -166,11 +166,54 @@
       display: block;
     }
 
+    .ai-guide-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+    }
+
+    .ai-guide-lead {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #1e3a8a;
+      line-height: 1.5;
+      margin-bottom: 6px;
+    }
+
+    .ai-prompt-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .ai-prompt-label {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .ai-prompt-text {
+      width: 100%;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: #1e293b;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px;
+      resize: none;
+      height: 92px;
+    }
+
     #textImportInput {
       width: 100%;
       min-height: 76px;
       resize: vertical;
-      margin: 8px 0;
+      margin: 10px 0 8px 0;
     }
 
     .import-hint {
@@ -666,7 +709,7 @@
 <body>
 
 <header>
-  <h1>🪈 リコーダー練習アプリVer8.1</h1>
+  <h1>🪈 リコーダー練習アプリVer8.2</h1>
   <div class="header-actions">
     <button class="btn btn-outline btn-sm" id="btnToggleSystem">式: ジャーマン</button>
     <button class="btn btn-outline btn-sm" id="btnSettings">⚙️ マイク感度</button>
@@ -708,9 +751,26 @@
         <span style="font-weight:800; font-size:0.88rem; color:#1e40af;">📋 ドレミ文字を貼り付けて楽譜を作成</span>
         <button class="btn btn-outline btn-sm" id="btnCloseTextImport">閉じる</button>
       </div>
-      <textarea id="textImportInput" placeholder="例：ソ ミ 休 | ソ ミ 休 | レ ド レ | ド2 休&#10;（2分音符は「ド2」、8分音符は「ソ0.5」、休符は「休」、小節線は「|」で入力できます）"></textarea>
+
+      <!-- AIへの文字化お願いガイド＆プロンプトコピー -->
+      <div class="ai-guide-box">
+        <div class="ai-guide-lead">
+          💡 楽譜を写真に撮って、AI（Geminiなど）に次のようにお願いして文字化してもらって、こちらに貼ると良いです。
+        </div>
+        <div class="ai-prompt-header">
+          <span class="ai-prompt-label">▼ AIに送るお願い文（写真と一緒に送信）</span>
+          <button class="btn btn-primary btn-sm" id="btnCopyAiPrompt">📋 このお願い文をコピー</button>
+        </div>
+        <textarea class="ai-prompt-text" id="aiPromptText" readonly>この楽譜の主旋律を、ソプラノリコーダー用に文字化してください。
+【ルール】
+・音名は「ド レ ミ ファ ソ ラ シ」、高い音は「高いド 高いレ 高いミ 高いファ 高いソ」、シャープは「ファ♯」のように書く。
+・長さは、4分音符はそのまま、2分音符は「ド2」、付点2分音符は「ド3」、8分音符は「ソ0.5」と後ろに数字をつける。
+・休符は「休」、小節の区切りは「|」を入れ、すべて半角スペース区切りで1行のコードブロックだけ出力してください。（例：ソ ミ 休 | レ ド レ | ド2 休）</textarea>
+      </div>
+
+      <textarea id="textImportInput" placeholder="AIが作成したドレミ文字をここに貼り付けてください&#10;例：ソ ミ 休 | ソ ミ 休 | レ ド レ | ド2 休"></textarea>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <span class="import-hint">※高い音は「高いド」「高いレ」「高いミ」「高いファ」「高いソ」と入力してください。</span>
+        <span class="import-hint">※2分音符は「ド2」、8分音符は「ソ0.5」、休符は「休」、小節線は「|」で自動変換されます。</span>
         <div style="display:flex; gap:6px;">
           <button class="btn btn-primary btn-sm" id="btnImportReplace">✨ 新規曲としてセット</button>
           <button class="btn btn-accent btn-sm" id="btnImportAppend">➕ 後ろに追加</button>
@@ -844,7 +904,7 @@
   <a href="https://sites.google.com/view/k-system-lab/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" rel="noopener">
     K-System Lab | Educational Tools &amp; System Solutions
   </a>
-  <span class="app-version">Ver8.1</span>
+  <span class="app-version">Ver8.2</span>
 </footer>
 
 <script>
@@ -920,7 +980,7 @@ let selectedDur = 1;
 
 // マイク関連
 let isMicRunning = false;
-let isMicPausedByDemo = false; // お手本再生中の一時停止フラグ
+let isMicPausedByDemo = false;
 let micResumeTimer = null;
 let audioCtx = null;
 let analyser = null;
@@ -934,7 +994,7 @@ let overblowHideTimer = null;
 
 // お手本メロディ再生関連
 let isDemoPlaying = false;
-let demoTempoRate = 1.0; // 0.7 / 1.0 / 1.2
+let demoTempoRate = 1.0;
 let demoTimerId = null;
 let demoAudioCtx = null;
 let demoActiveOscs = [];
@@ -1247,7 +1307,7 @@ function renderAll() {
     const def = NOTE_DEFS[currKey];
     const dLab = getDurLabel(currItem.dur);
     currNoteTitle.textContent = def.jp;
-    currNoteSub.textContent = `${currKey}（${def.desc}${dLab ? "・" + dLab : ""}）`;
+    currNoteSub.textContent = `${currItem.key}（${def.desc}${dLab ? "・" + dLab : ""}）`;
   } else {
     currNoteTitle.textContent = "完了！";
     currNoteSub.textContent = "よくできました";
@@ -1513,13 +1573,11 @@ function playRecorderSynthTone(writtenMidi, durationSec) {
     demoAudioCtx.resume();
   }
 
-  // ソプラノリコーダーの実音（記譜の1オクターブ上）
   const actualMidi = writtenMidi + 12;
   const freq = 440 * Math.pow(2, (actualMidi - 69) / 12);
   const now = demoAudioCtx.currentTime;
   const soundLen = Math.max(0.12, durationSec * 0.88);
 
-  // 基音（柔らかな三角波）＋ 2倍音（わずかな息の響き）
   const osc1 = demoAudioCtx.createOscillator();
   const osc2 = demoAudioCtx.createOscillator();
   const gain1 = demoAudioCtx.createGain();
@@ -1535,7 +1593,6 @@ function playRecorderSynthTone(writtenMidi, durationSec) {
   gain1.gain.value = 0.24;
   gain2.gain.value = 0.035;
 
-  // タンギング風の立ち上がりと自然なリリース
   masterGain.gain.setValueAtTime(0.0001, now);
   masterGain.gain.linearRampToValueAtTime(1.0, now + 0.035);
   masterGain.gain.setValueAtTime(0.9, now + Math.max(0.04, soundLen - 0.06));
@@ -1582,7 +1639,6 @@ function pauseMicForDemo() {
 
 function resumeMicAfterDemo() {
   if (!isMicPausedByDemo) return;
-  // スピーカーの残響が消えるのを260ms待ってからマイク判定を自動再開
   micResumeTimer = setTimeout(() => {
     isMicPausedByDemo = false;
     holdCount = 0;
@@ -1597,19 +1653,17 @@ function resumeMicAfterDemo() {
 function stepDemoPlayback() {
   if (!isDemoPlaying) return;
 
-  // 小節線は0msでスキップ
   while (currentIndex < scoreItems.length && scoreItems[currentIndex].type === "bar") {
     currentIndex++;
   }
 
-  // 最後まで再生完了した場合
   if (currentIndex >= scoreItems.length) {
     stopDemoPlayback(true);
     return;
   }
 
   const item = scoreItems[currentIndex];
-  const baseBeatSec = 0.62; // 100%時の4分音符の長さ（約BPM97）
+  const baseBeatSec = 0.62;
   const stepDurationSec = ((item.dur || 1) * baseBeatSec) / demoTempoRate;
 
   renderAll();
@@ -1629,12 +1683,10 @@ function startDemoPlayback() {
   }
   if (isDemoPlaying) return;
 
-  // 最後まで終わっている状態なら最初から再生
   if (findNextPlayableIndex(currentIndex) >= scoreItems.length) {
     currentIndex = findNextPlayableIndex(0);
   }
 
-  // 安全装置：マイクが動いていたら一時停止
   pauseMicForDemo();
 
   isDemoPlaying = true;
@@ -1743,7 +1795,6 @@ function midiToNoteKey(midi) {
 function detectLoop() {
   if (!isMicRunning) return;
 
-  // お手本再生中はマイク判定を完全にブロック（自己反応防止）
   if (isDemoPlaying || isMicPausedByDemo) {
     rafId = requestAnimationFrame(detectLoop);
     return;
@@ -1814,7 +1865,6 @@ async function toggleMic() {
     return;
   }
 
-  // お手本再生中なら先に停止してからマイク開始
   if (isDemoPlaying) {
     stopDemoPlayback(false);
   }
@@ -1869,6 +1919,21 @@ document.getElementById("btnToggleTextImport").onclick = () => {
 };
 document.getElementById("btnCloseTextImport").onclick = () => {
   document.getElementById("textImportDrawer").classList.remove("open");
+};
+
+// AI用プロンプトのワンタップコピー
+document.getElementById("btnCopyAiPrompt").onclick = async () => {
+  const promptEl = document.getElementById("aiPromptText");
+  const btn = document.getElementById("btnCopyAiPrompt");
+  try {
+    await navigator.clipboard.writeText(promptEl.value);
+  } catch (e) {
+    promptEl.select();
+    document.execCommand("copy");
+  }
+  const orig = btn.textContent;
+  btn.textContent = "✅ コピーしました！";
+  setTimeout(() => { btn.textContent = orig; }, 1800);
 };
 
 document.getElementById("btnImportReplace").onclick = () => {
