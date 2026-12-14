@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>リコーダー練習アプリVer6.0</title>
+  <title>リコーダー練習アプリVer7.0</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -443,6 +443,32 @@
       justify-content: space-between;
     }
 
+    .dur-selector-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      background: #f8fafc;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .dur-chip {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dur-chip.active {
+      background: #1e293b;
+      color: #fff;
+      border-color: #1e293b;
+    }
+
     .note-pad-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
@@ -518,7 +544,7 @@
 <body>
 
 <header>
-  <h1>🪈 リコーダー練習アプリVer6.0</h1>
+  <h1>🪈 リコーダー練習アプリVer7.0</h1>
   <div class="header-actions">
     <button class="btn btn-outline btn-sm" id="btnToggleSystem">式: ジャーマン</button>
     <button class="btn btn-outline btn-sm" id="btnSettings">⚙️ マイク感度</button>
@@ -560,7 +586,7 @@
         <span style="font-weight:800; font-size:0.88rem; color:#1e40af;">📋 ドレミ文字を貼り付けて楽譜を作成</span>
         <button class="btn btn-outline btn-sm" id="btnCloseTextImport">閉じる</button>
       </div>
-      <textarea id="textImportInput" placeholder="例：ド ド ソ ソ ラ ラ ソ ファ ファ ミ ミ レ レ ド&#10;（スペース区切り・改行・C5 D5 などの英語表記にも対応）"></textarea>
+      <textarea id="textImportInput" placeholder="例：ソ ミ 休 | ソ ミ 休 | レ ド レ | ド2 休&#10;（2分音符は「ド2」、8分音符は「ソ0.5」、休符は「休」、小節線は「|」で入力できます）"></textarea>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <span class="import-hint">※高い音は「高いド」「高いレ」「高いミ」「高いファ」「高いソ」と入力してください。</span>
         <div style="display:flex; gap:6px;">
@@ -621,7 +647,7 @@
     </div>
   </div>
 
-  <!-- 五線譜（ドレミ表記入り）＆1タップ修正エリア -->
+  <!-- 五線譜（ト音記号・小節線・休符・音符長さ・ドレミ表記入り） -->
   <div class="card">
     <div class="sequence-header">
       <span style="font-weight:800; font-size:0.9rem;">🎼 楽譜（音符をタップで移動・修正）</span>
@@ -636,8 +662,22 @@
           <button class="btn btn-primary btn-sm" id="btnModeReplace">選択音を置き換え</button>
           <button class="btn btn-outline btn-sm" id="btnModeAppend">後ろに連続追加</button>
         </div>
-        <button class="btn btn-danger btn-sm" id="btnDeleteNote">選択音を削除</button>
+        <button class="btn btn-danger btn-sm" id="btnDeleteNote">選択項目を削除</button>
       </div>
+
+      <!-- 音符の長さ＆休符・小節線ボタン -->
+      <div class="dur-selector-row">
+        <span style="font-size:0.78rem; font-weight:800; color:#475569;">長さ:</span>
+        <button class="dur-chip active" data-dur="1">♩ 4分</button>
+        <button class="dur-chip" data-dur="2">𝅗𝅥 2分</button>
+        <button class="dur-chip" data-dur="3">𝅗𝅥. 付点2分</button>
+        <button class="dur-chip" data-dur="4">𝅝 全音符</button>
+        <button class="dur-chip" data-dur="0.5">♪ 8分</button>
+        <span style="color:#cbd5e1;">|</span>
+        <button class="btn btn-outline btn-sm" id="btnAddRest">𝄽 休符</button>
+        <button class="btn btn-outline btn-sm" id="btnAddBar">｜ 小節線</button>
+      </div>
+
       <div class="note-pad-grid" id="notePadGrid"></div>
     </div>
   </div>
@@ -662,14 +702,12 @@
   <a href="https://sites.google.com/view/k-system-lab/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" rel="noopener">
     K-System Lab | Educational Tools &amp; System Solutions
   </a>
-  <span class="app-version">Ver6.0</span>
+  <span class="app-version">Ver7.0</span>
 </footer>
 
 <script>
 /**
  * ソプラノリコーダー運指データ
- * step: 五線の第1線(E5)を0とした半音階ステップ位置（C5=-2, D5=-1, E5=0, F5=1, G5=2, A5=3, B5=4, C6=5, D6=6, E6=7, F6=8, G6=9）
- * sharp: 臨時記号♯を表示するかどうか
  */
 const NOTE_DEFS = {
   "C5":  { jp: "ド",      desc: "低いド",       midi: 72, step: -2, sharp: false, g: [1, 1,1,1, 1,1,1,1],   b: [1, 1,1,1, 1,1,1,1] },
@@ -719,22 +757,26 @@ const JP_TO_NOTE_MAP = {
   "高いソ": "G6", "高ソ": "G6"
 };
 
+// サンプル曲（リズム・休符・小節線つき）
 const PRESETS = {
-  blank:   { title: "📝 白紙（0から作成）", notes: [] },
-  twinkle: { title: "きらきら星", notes: ["C5","C5","G5","G5","A5","A5","G5","F5","F5","E5","E5","D5","D5","C5"] },
-  tulip:   { title: "チューリップ", notes: ["C5","D5","E5","C5","D5","E5","G5","E5","D5","C5","D5","E5","D5"] },
-  frog:    { title: "かえるの合唱", notes: ["C5","D5","E5","F5","E5","D5","C5","E5","F5","G5","A5","G5","F5","E5"] },
-  mary:    { title: "メリーさんのひつじ", notes: ["E5","D5","C5","D5","E5","E5","E5","D5","D5","D5","E5","G5","G5"] }
+  blank:   { title: "📝 白紙（0から作成）", raw: "" },
+  cuckoo:  { title: "かっこう（休符・2分音符入り）", raw: "G5,E5,R,|,G5,E5,R,|,D5,C5,D5,|,C5:2,R,|,D5,D5,E5,|,F5:2,D5,|,E5,E5,F5,|,G5:2,E5,|,G5:2,E5,|,G5:2,E5,|,F5,E5,D5,|,C5:2,R" },
+  twinkle: { title: "きらきら星", raw: "C5,C5,G5,G5,|,A5,A5,G5:2,|,F5,F5,E5,E5,|,D5,D5,C5:2" },
+  tulip:   { title: "チューリップ", raw: "C5,D5,E5:2,|,C5,D5,E5:2,|,G5,E5,D5,C5,|,D5,E5,D5:2" },
+  frog:    { title: "かえるの合唱", raw: "C5,D5,E5,F5,|,E5,D5,C5:2,|,E5,F5,G5,A5,|,G5,F5,E5:2" },
+  mary:    { title: "メリーさんのひつじ", raw: "E5,D5,C5,D5,|,E5,E5,E5:2,|,D5,D5,D5:2,|,E5,G5,G5:2" }
 };
 
 const SAVED_SONGS_KEY = "recorder_saved_songs_v1";
 
 // アプリ状態
+// scoreItems: [{ type: 'note', key: 'G5', dur: 1 }, { type: 'rest', dur: 1 }, { type: 'bar' }]
 let systemType = "g";
-let notes = [...PRESETS.twinkle.notes];
-let currentSongId = "preset:twinkle";
+let scoreItems = [];
+let currentSongId = "preset:cuckoo";
 let currentIndex = 0;
 let editMode = "replace";
+let selectedDur = 1;
 
 // マイク関連
 let isMicRunning = false;
@@ -762,6 +804,86 @@ const presetSelect = document.getElementById("presetSelect");
 const songTitleInput = document.getElementById("songTitleInput");
 const saveSongBar = document.getElementById("saveSongBar");
 const btnDeleteSong = document.getElementById("btnDeleteSong");
+
+/**
+ * 文字列（URLパラメータ / 保存データ / ドレミ文字入力）を scoreItems 配列に変換
+ */
+function parseScoreText(text) {
+  if (!text || !text.trim()) return [];
+  const normalized = text
+    .replace(/\|/g, " | ")
+    .replace(/｜/g, " | ")
+    .replace(/高い\s+/g, "高い")
+    .replace(/低い\s+/g, "低い");
+
+  const tokens = normalized
+    .split(/[\s,、。・\/]+/)
+    .map(t => t.trim())
+    .filter(Boolean);
+
+  const items = [];
+  for (const tok of tokens) {
+    if (tok === "|") {
+      items.push({ type: "bar" });
+      continue;
+    }
+
+    // 英語表記: G5, C5:2, G5:0.5, R, R:2
+    const colonParts = tok.split(":");
+    const head = colonParts[0];
+    const durVal = colonParts[1] ? parseFloat(colonParts[1]) : NaN;
+    const upperHead = head.toUpperCase().replace("♯", "#").replace("♭", "B");
+
+    if (upperHead === "R" || upperHead === "REST") {
+      items.push({ type: "rest", dur: !isNaN(durVal) && durVal > 0 ? durVal : 1 });
+      continue;
+    }
+    if (NOTE_DEFS[upperHead]) {
+      items.push({ type: "note", key: upperHead, dur: !isNaN(durVal) && durVal > 0 ? durVal : 1 });
+      continue;
+    }
+
+    // 日本語表記: 休, 休2, うん, ド2, ソ0.5, 高いド2
+    const jpMatch = tok.match(/^([^\d.]+)([\d.]+)?$/);
+    if (jpMatch) {
+      const namePart = jpMatch[1];
+      const numPart = jpMatch[2] ? parseFloat(jpMatch[2]) : (!isNaN(durVal) ? durVal : 1);
+      const dur = !isNaN(numPart) && numPart > 0 ? numPart : 1;
+
+      if (namePart === "休" || namePart === "休符" || namePart === "うん") {
+        items.push({ type: "rest", dur });
+        continue;
+      }
+      if (JP_TO_NOTE_MAP[namePart]) {
+        items.push({ type: "note", key: JP_TO_NOTE_MAP[namePart], dur });
+        continue;
+      }
+    }
+  }
+  return items;
+}
+
+/**
+ * scoreItems を保存・URL共有用の文字列にシリアライズ
+ */
+function serializeScoreItems(items) {
+  return items.map(it => {
+    if (it.type === "bar") return "|";
+    if (it.type === "rest") return it.dur === 1 ? "R" : `R:${it.dur}`;
+    return it.dur === 1 ? it.key : `${it.key}:${it.dur}`;
+  }).join(",");
+}
+
+function findNextPlayableIndex(fromIdx) {
+  for (let i = Math.max(0, fromIdx); i < scoreItems.length; i++) {
+    if (scoreItems[i].type === "note") return i;
+  }
+  return scoreItems.length;
+}
+
+function countPlayableNotes(items) {
+  return items.filter(it => it.type === "note").length;
+}
 
 function loadSavedSongs() {
   try {
@@ -791,9 +913,10 @@ function rebuildSongSelect(selectedValue = currentSongId) {
     const grpSaved = document.createElement("optgroup");
     grpSaved.label = "★ 保存した楽譜";
     savedSongs.forEach(song => {
+      const parsed = Array.isArray(song.notes) ? parseScoreText(song.notes.join(",")) : parseScoreText(song.raw || "");
       const opt = document.createElement("option");
       opt.value = `saved:${song.id}`;
-      opt.textContent = `${song.title}（${song.notes.length}音）`;
+      opt.textContent = `${song.title}（${countPlayableNotes(parsed)}音）`;
       grpSaved.appendChild(opt);
     });
     presetSelect.appendChild(grpSaved);
@@ -825,20 +948,17 @@ function rebuildSongSelect(selectedValue = currentSongId) {
   }
 }
 
-/**
- * URLパラメータ（?title=...&notes=C5,D5,E5...）からの自動読み込み
- */
 function loadFromUrlParams() {
   const params = new URLSearchParams(window.location.search);
   const rawNotes = params.get("notes");
   if (!rawNotes) return false;
 
-  const parsed = parseNoteText(rawNotes);
+  const parsed = parseScoreText(rawNotes);
   if (parsed.length === 0) return false;
 
   const title = params.get("title") || "共有された楽譜";
-  notes = parsed;
-  currentIndex = 0;
+  scoreItems = parsed;
+  currentIndex = findNextPlayableIndex(0);
   songTitleInput.value = title;
   rebuildSongSelect("shared");
 
@@ -847,36 +967,13 @@ function loadFromUrlParams() {
   return true;
 }
 
-/**
- * 日本語ドレミ または 英語科学ピッチ文字列を音符配列へパース
- */
-function parseNoteText(text) {
-  const tokens = text
-    .replace(/高い\s+/g, "高い")
-    .replace(/低い\s+/g, "低い")
-    .split(/[\s,、。・\/|\n\r]+/)
-    .map(t => t.trim())
-    .filter(Boolean);
-
-  const result = [];
-  for (const tok of tokens) {
-    const upper = tok.toUpperCase().replace("♯", "#").replace("♭", "B");
-    if (NOTE_DEFS[upper]) {
-      result.push(upper);
-      continue;
-    }
-    if (JP_TO_NOTE_MAP[tok]) {
-      result.push(JP_TO_NOTE_MAP[tok]);
-    }
-  }
-  return result;
-}
-
 function init() {
   buildNotePad();
   const loadedFromUrl = loadFromUrlParams();
   if (!loadedFromUrl) {
-    rebuildSongSelect("preset:twinkle");
+    scoreItems = parseScoreText(PRESETS.cuckoo.raw);
+    currentIndex = findNextPlayableIndex(0);
+    rebuildSongSelect("preset:cuckoo");
   }
   renderAll();
 }
@@ -890,21 +987,25 @@ function buildNotePad() {
     btn.className = "pad-btn";
     btn.innerHTML = `${def.jp}<small>${k}</small>`;
     btn.onclick = () => {
-      if (notes.length === 0 || editMode === "append") {
-        notes.push(k);
-        currentIndex = notes.length - 1;
-      } else {
-        notes[currentIndex] = k;
-        if (currentIndex < notes.length - 1) currentIndex++;
-      }
-      renderAll();
+      insertOrReplaceItem({ type: "note", key: k, dur: selectedDur });
     };
     padGrid.appendChild(btn);
   });
 }
 
+function insertOrReplaceItem(newItem) {
+  if (scoreItems.length === 0 || editMode === "append") {
+    scoreItems.push(newItem);
+    currentIndex = scoreItems.length - 1;
+  } else {
+    scoreItems[currentIndex] = newItem;
+    if (currentIndex < scoreItems.length - 1) currentIndex++;
+  }
+  renderAll();
+}
+
 // ==========================================
-// SVG運指図＆五線譜（ドレミ表記入り）レンダリング
+// SVG運指図＆五線譜（SVGト音記号・小節線・休符・長さ・ドレミ表記）
 // ==========================================
 function createFingeringSVG(noteKey, isLarge = true) {
   const w = isLarge ? 120 : 84;
@@ -952,39 +1053,69 @@ function createFingeringSVG(noteKey, isLarge = true) {
   return svg;
 }
 
-function renderAll() {
-  const currKey = notes[currentIndex];
-  const nextKey = notes[currentIndex + 1];
+function getDurLabel(dur) {
+  if (dur === 0.5) return "8分";
+  if (dur === 1.5) return "付点4分";
+  if (dur === 2) return "2分";
+  if (dur === 3) return "付点2分";
+  if (dur === 4) return "全音符";
+  return "";
+}
 
-  if (notes.length === 0) {
+function renderAll() {
+  const playIdx = findNextPlayableIndex(currentIndex);
+  const currItem = scoreItems[playIdx];
+  const nextPlayIdx = findNextPlayableIndex(playIdx + 1);
+  const nextItem = scoreItems[nextPlayIdx];
+
+  if (countPlayableNotes(scoreItems) === 0) {
     currNoteTitle.textContent = "白紙";
     currNoteSub.textContent = "下のボタンから音符を追加";
-  } else if (currKey && NOTE_DEFS[currKey]) {
-    currNoteTitle.textContent = NOTE_DEFS[currKey].jp;
-    currNoteSub.textContent = `${currKey}（${NOTE_DEFS[currKey].desc}）`;
+  } else if (currItem && currItem.type === "note" && NOTE_DEFS[currItem.key]) {
+    const def = NOTE_DEFS[currItem.key];
+    const dLab = getDurLabel(currItem.dur);
+    currNoteTitle.textContent = def.jp;
+    currNoteSub.textContent = `${currItem.key}（${def.desc}${dLab ? "・" + dLab : ""}）`;
   } else {
     currNoteTitle.textContent = "完了！";
     currNoteSub.textContent = "よくできました";
   }
-  currSvgWrap.innerHTML = createFingeringSVG(currKey, true);
+  currSvgWrap.innerHTML = createFingeringSVG(currItem ? currItem.key : null, true);
 
-  if (nextKey && NOTE_DEFS[nextKey]) {
-    nextNoteTitle.textContent = NOTE_DEFS[nextKey].jp;
-    nextNoteSub.textContent = `${nextKey}`;
+  if (nextItem && nextItem.type === "note" && NOTE_DEFS[nextItem.key]) {
+    nextNoteTitle.textContent = NOTE_DEFS[nextItem.key].jp;
+    nextNoteSub.textContent = `${nextItem.key}`;
   } else {
-    nextNoteTitle.textContent = notes.length === 0 ? "-" : "ゴール";
+    nextNoteTitle.textContent = countPlayableNotes(scoreItems) === 0 ? "-" : "ゴール";
     nextNoteSub.textContent = "-";
   }
-  nextSvgWrap.innerHTML = createFingeringSVG(nextKey, false);
+  nextSvgWrap.innerHTML = createFingeringSVG(nextItem ? nextItem.key : null, false);
 
-  renderSheetScore();
+  renderSheetScore(playIdx);
 }
 
 /**
- * 五線譜（ドレミ表記入り）のSVG描画
+ * どの端末でも崩れないベクターSVGト音記号パス
  */
-function renderSheetScore() {
-  if (notes.length === 0) {
+function createTrebleClefSVG(topLineY, lineGap) {
+  // 第2線(G線) = topLineY + lineGap * 3 を基準にスケーリング
+  const gLineY = topLineY + lineGap * 3;
+  return `
+    <g transform="translate(26, ${gLineY}) scale(0.95)">
+      <path d="M 2 22 C 2 30 -6 33 -10 28 C -14 23 -10 17 -5 18 C -1 19 0 23 -3 25
+               M 2 22 L 1 -34 C 1 -43 8 -47 11 -39 C 14 -30 4 -18 -5 -10
+               C -14 -2 -16 10 -8 17 C 0 23 13 18 14 7 C 15 -2 7 -8 -1 -6
+               C -8 -4 -10 3 -6 8 C -3 11 2 11 4 8"
+            fill="none" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  `;
+}
+
+/**
+ * 五線譜（SVGト音記号・小節線・休符・音符長さ・ドレミ表記入り）描画
+ */
+function renderSheetScore(activePlayIdx) {
+  if (scoreItems.length === 0) {
     scoreScrollWrap.innerHTML = `
       <div class="empty-sequence-msg">
         音符がありません。上の「📋 ドレミ文字から取込」または下の音名ボタンから追加してください。
@@ -992,16 +1123,40 @@ function renderSheetScore() {
     return;
   }
 
-  const lineGap = 12;          // 五線の線と線の間隔
-  const halfStep = lineGap / 2; // 半ステップ（線→間）の高さ = 6px
-  const topLineY = 26;         // 第5線（一番上の線：F6）のY座標
-  const bottomLineY = topLineY + lineGap * 4; // 第1線（一番下の線：E5）のY座標 = 74px
-  const leftMargin = 54;       // ト音記号エリア幅
-  const noteSpacing = 54;      // 音符1つあたりの横幅
-  const rightMargin = 28;
-  const totalWidth = Math.max(320, leftMargin + notes.length * noteSpacing + rightMargin);
-  const svgHeight = 124;
+  const lineGap = 12;
+  const halfStep = lineGap / 2;
+  const topLineY = 28;
+  const bottomLineY = topLineY + lineGap * 4; // 76px
+  const leftMargin = 54;
+  const rightMargin = 26;
+  const svgHeight = 126;
 
+  const hasExplicitBars = scoreItems.some(it => it.type === "bar");
+
+  // 各アイテムの横幅とX座標を事前計算
+  const layout = [];
+  let cursorX = leftMargin;
+  let beatAcc = 0;
+
+  scoreItems.forEach((it, idx) => {
+    if (it.type === "bar") {
+      const w = 22;
+      layout.push({ idx, item: it, cx: cursorX + w / 2, w });
+      cursorX += w;
+      beatAcc = 0;
+    } else {
+      const w = it.dur >= 2 ? 60 : 52;
+      layout.push({ idx, item: it, cx: cursorX + w / 2, w, autoBarBefore: false });
+      if (!hasExplicitBars && beatAcc >= 4) {
+        layout[layout.length - 1].autoBarBefore = true;
+        beatAcc = 0;
+      }
+      beatAcc += it.dur || 1;
+      cursorX += w;
+    }
+  });
+
+  const totalWidth = Math.max(320, cursorX + rightMargin);
   let svg = `<svg width="${totalWidth}" height="${svgHeight}" viewBox="0 0 ${totalWidth} ${svgHeight}" style="display:block;">`;
 
   // 五線（5本の水平線）
@@ -1010,64 +1165,121 @@ function renderSheetScore() {
     svg += `<line x1="8" y1="${y}" x2="${totalWidth - 8}" y2="${y}" stroke="#64748b" stroke-width="1.3"/>`;
   }
 
-  // ト音記号
-  svg += `<text x="12" y="${bottomLineY + 7}" font-size="60" font-family="serif" fill="#1e293b" style="user-select:none;">𝄞</text>`;
+  // ベクターSVGト音記号
+  svg += createTrebleClefSVG(topLineY, lineGap);
 
-  // 4音ごとに小節線を描画（最後が終止線）
-  for (let i = 4; i < notes.length; i += 4) {
-    const barX = leftMargin + i * noteSpacing - noteSpacing / 2;
-    svg += `<line x1="${barX}" y1="${topLineY}" x2="${barX}" y2="${bottomLineY}" stroke="#94a3b8" stroke-width="1.3"/>`;
-  }
   // 右端の終止線
   const endBarX = totalWidth - 10;
   svg += `<line x1="${endBarX - 4}" y1="${topLineY}" x2="${endBarX - 4}" y2="${bottomLineY}" stroke="#475569" stroke-width="1.3"/>`;
   svg += `<line x1="${endBarX}" y1="${topLineY}" x2="${endBarX}" y2="${bottomLineY}" stroke="#1e293b" stroke-width="3"/>`;
 
-  // 各音符の描画
-  notes.forEach((nKey, i) => {
-    const def = NOTE_DEFS[nKey] || { jp: nKey, step: 0, sharp: false };
-    const cx = leftMargin + i * noteSpacing + noteSpacing / 2 - 4;
-    const cy = bottomLineY - def.step * halfStep;
+  let activeCenterX = leftMargin;
 
-    const isDone = i < currentIndex;
-    const isActive = i === currentIndex;
+  layout.forEach(({ idx, item, cx, w, autoBarBefore }) => {
+    const isSelectedForEdit = idx === currentIndex;
+    const isCurrentPlay = idx === activePlayIdx;
+    const isDone = idx < activePlayIdx;
 
-    const noteColor = isActive ? "#2563eb" : (isDone ? "#10b981" : "#1e293b");
-    const labelColor = isActive ? "#1d4ed8" : (isDone ? "#15803d" : "#334155");
+    if (isCurrentPlay || isSelectedForEdit) {
+      activeCenterX = cx;
+    }
 
-    svg += `<g class="score-note-group" data-note-idx="${i}">`;
+    // 自動小節線（明示的な | がない場合）
+    if (autoBarBefore) {
+      const bx = cx - w / 2;
+      svg += `<line x1="${bx}" y1="${topLineY}" x2="${bx}" y2="${bottomLineY}" stroke="#94a3b8" stroke-width="1.3"/>`;
+    }
 
-    // タップ判定＆現在位置ハイライト背景
-    if (isActive) {
-      svg += `<rect class="note-hit-bg" x="${cx - 23}" y="4" width="46" height="${svgHeight - 8}" rx="10" fill="#dbeafe" stroke="#60a5fa" stroke-width="1.5"/>`;
+    svg += `<g class="score-note-group" data-item-idx="${idx}">`;
+
+    // タップ判定＆ハイライト背景
+    const hitW = item.type === "bar" ? 18 : w - 4;
+    if (isCurrentPlay || isSelectedForEdit) {
+      const fillCol = isCurrentPlay ? "#dbeafe" : "#fef3c7";
+      const strokeCol = isCurrentPlay ? "#60a5fa" : "#f59e0b";
+      svg += `<rect class="note-hit-bg" x="${cx - hitW / 2}" y="4" width="${hitW}" height="${svgHeight - 8}" rx="9" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.5"/>`;
     } else {
-      svg += `<rect class="note-hit-bg" x="${cx - 23}" y="4" width="46" height="${svgHeight - 8}" rx="10" fill="transparent"/>`;
+      svg += `<rect class="note-hit-bg" x="${cx - hitW / 2}" y="4" width="${hitW}" height="${svgHeight - 8}" rx="9" fill="transparent"/>`;
     }
 
-    // 低いド（C5 / C#5）の加線
-    if (def.step <= -2) {
-      const ledgerY = bottomLineY + lineGap;
-      svg += `<line x1="${cx - 13}" y1="${ledgerY}" x2="${cx + 13}" y2="${ledgerY}" stroke="${noteColor}" stroke-width="1.6"/>`;
-    }
-
-    // 臨時記号（♯）
-    if (def.sharp) {
-      svg += `<text x="${cx - 14}" y="${cy + 5}" font-size="14" font-weight="bold" fill="${noteColor}" text-anchor="middle">♯</text>`;
-    }
-
-    // 音符の玉（楕円を少し傾ける）
-    svg += `<ellipse cx="${cx}" cy="${cy}" rx="6.8" ry="5.0" transform="rotate(-18 ${cx} ${cy})" fill="${noteColor}"/>`;
-
-    // 音符のぼう（B5以上は下向き、A5以下は上向き）
-    if (def.step >= 4) {
-      svg += `<line x1="${cx - 6.0}" y1="${cy + 1}" x2="${cx - 6.0}" y2="${cy + 30}" stroke="${noteColor}" stroke-width="1.8"/>`;
+    if (item.type === "bar") {
+      // 小節線
+      svg += `<line x1="${cx}" y1="${topLineY}" x2="${cx}" y2="${bottomLineY}" stroke="#475569" stroke-width="1.6"/>`;
+    } else if (item.type === "rest") {
+      // 休符の描画
+      const restColor = isDone ? "#10b981" : "#334155";
+      if (item.dur >= 4) {
+        // 全休符（第4線の下にぶら下がる長方形）
+        svg += `<rect x="${cx - 7}" y="${topLineY + lineGap}" width="14" height="5.5" fill="${restColor}"/>`;
+      } else if (item.dur >= 2) {
+        // 2分休符（第3線の上に乗る長方形）
+        svg += `<rect x="${cx - 7}" y="${topLineY + lineGap * 2 - 5.5}" width="14" height="5.5" fill="${restColor}"/>`;
+      } else if (item.dur <= 0.5) {
+        // 8分休符
+        svg += `<circle cx="${cx - 3}" cy="${topLineY + lineGap * 1.6}" r="2.6" fill="${restColor}"/>`;
+        svg += `<path d="M ${cx - 2} ${topLineY + lineGap * 1.7} Q ${cx + 3} ${topLineY + lineGap * 1.9} ${cx + 5} ${topLineY + lineGap * 1.3} L ${cx - 2} ${topLineY + lineGap * 3.1}" fill="none" stroke="${restColor}" stroke-width="2" stroke-linecap="round"/>`;
+      } else {
+        // 4分休符
+        svg += `<path d="M ${cx - 3} ${topLineY + 9} L ${cx + 4} ${topLineY + 18} L ${cx - 3} ${topLineY + 26} L ${cx + 4} ${topLineY + 34} C ${cx - 3} ${topLineY + 33} ${cx - 5} ${topLineY + 39} ${cx + 1} ${topLineY + 43}" fill="none" stroke="${restColor}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+      svg += `<text x="${cx}" y="114" font-size="11.5" font-weight="800" fill="#64748b" text-anchor="middle">休</text>`;
     } else {
-      svg += `<line x1="${cx + 6.0}" y1="${cy - 1}" x2="${cx + 6.0}" y2="${cy - 30}" stroke="${noteColor}" stroke-width="1.8"/>`;
-    }
+      // 音符の描画
+      const def = NOTE_DEFS[item.key] || { jp: item.key, step: 0, sharp: false };
+      const cy = bottomLineY - def.step * halfStep;
+      const noteColor = isCurrentPlay ? "#2563eb" : (isDone ? "#10b981" : "#1e293b");
+      const labelColor = isCurrentPlay ? "#1d4ed8" : (isDone ? "#15803d" : "#334155");
 
-    // 下部のドレミ表記（カタカナ）
-    const fontSize = def.jp.length >= 4 ? "10.5" : (def.jp.length === 3 ? "11.5" : "13");
-    svg += `<text x="${cx}" y="112" font-size="${fontSize}" font-weight="900" fill="${labelColor}" text-anchor="middle">${def.jp}</text>`;
+      // 低いド（C5 / C#5）の加線
+      if (def.step <= -2) {
+        const ledgerY = bottomLineY + lineGap;
+        svg += `<line x1="${cx - 13}" y1="${ledgerY}" x2="${cx + 13}" y2="${ledgerY}" stroke="${noteColor}" stroke-width="1.6"/>`;
+      }
+
+      // 臨時記号（♯）
+      if (def.sharp) {
+        svg += `<text x="${cx - 14}" y="${cy + 5}" font-size="14" font-weight="bold" fill="${noteColor}" text-anchor="middle">♯</text>`;
+      }
+
+      // 符頭（2分音符以上は白玉、それ未満は黒玉）
+      const isHollow = item.dur >= 2;
+      if (isHollow) {
+        svg += `<ellipse cx="${cx}" cy="${cy}" rx="7.0" ry="4.9" transform="rotate(-18 ${cx} ${cy})" fill="#fffdf9" stroke="${noteColor}" stroke-width="2.2"/>`;
+      } else {
+        svg += `<ellipse cx="${cx}" cy="${cy}" rx="6.8" ry="5.0" transform="rotate(-18 ${cx} ${cy})" fill="${noteColor}"/>`;
+      }
+
+      // 付点（1.5拍 / 3拍）
+      if (item.dur === 1.5 || item.dur === 3) {
+        const dotY = def.step % 2 === 0 ? cy - 3 : cy;
+        svg += `<circle cx="${cx + 11.5}" cy="${dotY}" r="2.3" fill="${noteColor}"/>`;
+      }
+
+      // 符幹（全音符はぼう無し、B5以上は下向き、A5以下は上向き）
+      if (item.dur < 4) {
+        if (def.step >= 4) {
+          const stemX = cx - 6.0;
+          const stemEndY = cy + 30;
+          svg += `<line x1="${stemX}" y1="${cy + 1}" x2="${stemX}" y2="${stemEndY}" stroke="${noteColor}" stroke-width="1.8"/>`;
+          if (item.dur <= 0.5) {
+            // 下向きぼうの8分旗
+            svg += `<path d="M ${stemX} ${stemEndY} C ${stemX + 3} ${stemEndY - 9} ${stemX + 10} ${stemEndY - 12} ${stemX + 7} ${stemEndY - 21}" fill="none" stroke="${noteColor}" stroke-width="2.1" stroke-linecap="round"/>`;
+          }
+        } else {
+          const stemX = cx + 6.0;
+          const stemEndY = cy - 30;
+          svg += `<line x1="${stemX}" y1="${cy - 1}" x2="${stemX}" y2="${stemEndY}" stroke="${noteColor}" stroke-width="1.8"/>`;
+          if (item.dur <= 0.5) {
+            // 上向きぼうの8分旗
+            svg += `<path d="M ${stemX} ${stemEndY} C ${stemX + 3} ${stemEndY + 9} ${stemX + 10} ${stemEndY + 12} ${stemX + 7} ${stemEndY + 21}" fill="none" stroke="${noteColor}" stroke-width="2.1" stroke-linecap="round"/>`;
+          }
+        }
+      }
+
+      // 下部のドレミ表記
+      const fontSize = def.jp.length >= 4 ? "10.5" : (def.jp.length === 3 ? "11.5" : "13");
+      svg += `<text x="${cx}" y="114" font-size="${fontSize}" font-weight="900" fill="${labelColor}" text-anchor="middle">${def.jp}</text>`;
+    }
 
     svg += `</g>`;
   });
@@ -1075,10 +1287,10 @@ function renderSheetScore() {
   svg += `</svg>`;
   scoreScrollWrap.innerHTML = svg;
 
-  // 各音符のクリック（タップ）イベント登録
+  // タップで移動・選択
   scoreScrollWrap.querySelectorAll(".score-note-group").forEach(el => {
     el.addEventListener("click", () => {
-      const idx = parseInt(el.getAttribute("data-note-idx"), 10);
+      const idx = parseInt(el.getAttribute("data-item-idx"), 10);
       if (!isNaN(idx)) {
         currentIndex = idx;
         holdCount = 0;
@@ -1088,21 +1300,23 @@ function renderSheetScore() {
     });
   });
 
-  // 現在の音符が中央付近に来るよう自動横スクロール
-  const targetX = leftMargin + currentIndex * noteSpacing;
+  // 自動横スクロール
   const visibleW = scoreScrollWrap.clientWidth || 320;
-  const desiredScroll = Math.max(0, targetX - visibleW / 2 + noteSpacing / 2);
+  const desiredScroll = Math.max(0, activeCenterX - visibleW / 2);
   scoreScrollWrap.scrollTo({ left: desiredScroll, behavior: "smooth" });
 }
 
 function advanceNote() {
-  if (currentIndex >= notes.length) return;
-  const prevNote = notes[currentIndex];
-  currentIndex++;
+  const playIdx = findNextPlayableIndex(currentIndex);
+  if (playIdx >= scoreItems.length) return;
+
+  const prevKey = scoreItems[playIdx].key;
+  const nextPlayIdx = findNextPlayableIndex(playIdx + 1);
+  currentIndex = nextPlayIdx;
   holdCount = 0;
   holdMeterFill.style.width = "0%";
 
-  if (currentIndex < notes.length && notes[currentIndex] === prevNote) {
+  if (nextPlayIdx < scoreItems.length && scoreItems[nextPlayIdx].key === prevKey) {
     needSilenceBeforeNext = true;
   } else {
     needSilenceBeforeNext = false;
@@ -1186,8 +1400,9 @@ function detectLoop() {
     const def = NOTE_DEFS[detectedKey];
     detectedNoteDisplay.textContent = def ? `${def.jp} (${detectedKey})` : detectedKey;
 
-    const targetKey = notes[currentIndex];
-    const targetDef = NOTE_DEFS[targetKey];
+    const playIdx = findNextPlayableIndex(currentIndex);
+    const targetItem = scoreItems[playIdx];
+    const targetDef = targetItem ? NOTE_DEFS[targetItem.key] : null;
 
     if (!needSilenceBeforeNext && targetDef && writtenMidi === targetDef.midi) {
       detectedNoteDisplay.style.color = "#34d399";
@@ -1272,13 +1487,13 @@ document.getElementById("btnCloseTextImport").onclick = () => {
 
 document.getElementById("btnImportReplace").onclick = () => {
   const raw = document.getElementById("textImportInput").value;
-  const parsed = parseNoteText(raw);
+  const parsed = parseScoreText(raw);
   if (parsed.length === 0) {
-    alert("有効な音名が見つかりませんでした。「ド レ ミ ファ ソ」のように入力してください。");
+    alert("有効な音名が見つかりませんでした。「ソ ミ 休 | レ ド レ」のように入力してください。");
     return;
   }
-  notes = parsed;
-  currentIndex = 0;
+  scoreItems = parsed;
+  currentIndex = findNextPlayableIndex(0);
   holdCount = 0;
   needSilenceBeforeNext = false;
   rebuildSongSelect("shared");
@@ -1288,27 +1503,28 @@ document.getElementById("btnImportReplace").onclick = () => {
 
 document.getElementById("btnImportAppend").onclick = () => {
   const raw = document.getElementById("textImportInput").value;
-  const parsed = parseNoteText(raw);
+  const parsed = parseScoreText(raw);
   if (parsed.length === 0) {
-    alert("有効な音名が見つかりませんでした。「ド レ ミ ファ ソ」のように入力してください。");
+    alert("有効な音名が見つかりませんでした。「ソ ミ 休 | レ ド レ」のように入力してください。");
     return;
   }
-  notes = notes.concat(parsed);
+  scoreItems = scoreItems.concat(parsed);
   renderAll();
   document.getElementById("textImportDrawer").classList.remove("open");
 };
 
 // QRコード＆URL共有モーダル
 document.getElementById("btnOpenQrShare").onclick = () => {
-  if (notes.length === 0) {
+  if (countPlayableNotes(scoreItems) === 0) {
     alert("共有する音符がありません。");
     return;
   }
   const title = songTitleInput.value.trim() || "リコーダー練習曲";
   const baseUrl = window.location.origin + window.location.pathname;
-  const shareUrl = `${baseUrl}?title=${encodeURIComponent(title)}&notes=${notes.join(",")}`;
+  const serialized = serializeScoreItems(scoreItems);
+  const shareUrl = `${baseUrl}?title=${encodeURIComponent(title)}&notes=${encodeURIComponent(serialized)}`;
 
-  document.getElementById("qrModalTitle").textContent = `「${title}」（${notes.length}音）`;
+  document.getElementById("qrModalTitle").textContent = `「${title}」（${countPlayableNotes(scoreItems)}音）`;
   document.getElementById("shareUrlInput").value = shareUrl;
 
   const qrBox = document.getElementById("qrcodeBox");
@@ -1348,7 +1564,7 @@ presetSelect.onchange = (e) => {
   const val = e.target.value;
   if (val.startsWith("preset:")) {
     const key = val.replace("preset:", "");
-    notes = [...PRESETS[key].notes];
+    scoreItems = parseScoreText(PRESETS[key].raw);
     if (key === "blank") {
       document.getElementById("editBar").classList.add("open");
       setEditMode("append");
@@ -1357,10 +1573,11 @@ presetSelect.onchange = (e) => {
     const id = val.replace("saved:", "");
     const found = loadSavedSongs().find(s => s.id === id);
     if (found) {
-      notes = [...found.notes];
+      const rawStr = found.raw || (Array.isArray(found.notes) ? found.notes.join(",") : "");
+      scoreItems = parseScoreText(rawStr);
     }
   }
-  currentIndex = 0;
+  currentIndex = findNextPlayableIndex(0);
   holdCount = 0;
   needSilenceBeforeNext = false;
   rebuildSongSelect(val);
@@ -1369,7 +1586,7 @@ presetSelect.onchange = (e) => {
 
 // タイトルをつけて保存
 document.getElementById("btnSaveSong").onclick = () => {
-  if (notes.length === 0) {
+  if (countPlayableNotes(scoreItems) === 0) {
     alert("音符が1つもありません。音符を追加してから保存してください。");
     return;
   }
@@ -1382,13 +1599,15 @@ document.getElementById("btnSaveSong").onclick = () => {
 
   const savedSongs = loadSavedSongs();
   const existingIdx = savedSongs.findIndex(s => s.title === title);
+  const rawStr = serializeScoreItems(scoreItems);
 
   let targetId;
   if (existingIdx >= 0) {
-    if (!confirm(`「${title}」はすでに保存されています。現在の音符データで上書きしますか？`)) {
+    if (!confirm(`「${title}」はすでに保存されています。現在の楽譜データで上書きしますか？`)) {
       return;
     }
-    savedSongs[existingIdx].notes = [...notes];
+    savedSongs[existingIdx].raw = rawStr;
+    delete savedSongs[existingIdx].notes;
     savedSongs[existingIdx].updatedAt = Date.now();
     targetId = savedSongs[existingIdx].id;
   } else {
@@ -1396,7 +1615,7 @@ document.getElementById("btnSaveSong").onclick = () => {
     savedSongs.unshift({
       id: targetId,
       title,
-      notes: [...notes],
+      raw: rawStr,
       updatedAt: Date.now()
     });
   }
@@ -1419,33 +1638,37 @@ btnDeleteSong.onclick = () => {
   const filtered = savedSongs.filter(s => s.id !== id);
   storeSavedSongs(filtered);
 
-  notes = [...PRESETS.twinkle.notes];
-  currentIndex = 0;
+  scoreItems = parseScoreText(PRESETS.cuckoo.raw);
+  currentIndex = findNextPlayableIndex(0);
   holdCount = 0;
   needSilenceBeforeNext = false;
-  rebuildSongSelect("preset:twinkle");
+  rebuildSongSelect("preset:cuckoo");
   renderAll();
 };
 
 document.getElementById("btnMicToggle").onclick = toggleMic;
 
 document.getElementById("btnPrev").onclick = () => {
-  if (currentIndex > 0) {
-    currentIndex--;
-    holdCount = 0;
-    needSilenceBeforeNext = false;
-    renderAll();
+  for (let i = currentIndex - 1; i >= 0; i--) {
+    if (scoreItems[i].type === "note") {
+      currentIndex = i;
+      holdCount = 0;
+      needSilenceBeforeNext = false;
+      renderAll();
+      return;
+    }
   }
 };
 
 document.getElementById("btnNext").onclick = () => {
-  if (currentIndex < notes.length) {
+  const playIdx = findNextPlayableIndex(currentIndex);
+  if (playIdx < scoreItems.length) {
     advanceNote();
   }
 };
 
 document.getElementById("btnReset").onclick = () => {
-  currentIndex = 0;
+  currentIndex = findNextPlayableIndex(0);
   holdCount = 0;
   needSilenceBeforeNext = false;
   renderAll();
@@ -1471,13 +1694,30 @@ function setEditMode(mode) {
 document.getElementById("btnModeReplace").onclick = () => setEditMode("replace");
 document.getElementById("btnModeAppend").onclick = () => setEditMode("append");
 
+// 長さチップ切り替え
+document.querySelectorAll(".dur-chip").forEach(chip => {
+  chip.onclick = () => {
+    document.querySelectorAll(".dur-chip").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+    selectedDur = parseFloat(chip.getAttribute("data-dur"));
+  };
+});
+
+document.getElementById("btnAddRest").onclick = () => {
+  insertOrReplaceItem({ type: "rest", dur: selectedDur });
+};
+
+document.getElementById("btnAddBar").onclick = () => {
+  insertOrReplaceItem({ type: "bar" });
+};
+
 document.getElementById("btnDeleteNote").onclick = () => {
-  if (notes.length > 0 && currentIndex < notes.length) {
-    notes.splice(currentIndex, 1);
-    if (notes.length === 0) {
+  if (scoreItems.length > 0 && currentIndex < scoreItems.length) {
+    scoreItems.splice(currentIndex, 1);
+    if (scoreItems.length === 0) {
       currentIndex = 0;
-    } else if (currentIndex >= notes.length) {
-      currentIndex = notes.length - 1;
+    } else if (currentIndex >= scoreItems.length) {
+      currentIndex = scoreItems.length - 1;
     }
     renderAll();
   }
