@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>リコーダー運指ナビ | カメラ楽譜スキャナー＆音程連動</title>
+  <title>リコーダー練習アプリVer2.1</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -44,7 +44,7 @@
 
     header h1 {
       margin: 0;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -166,20 +166,20 @@
     }
 
     #cameraVideo {
+      position: relative;
+      z-index: 1;
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
 
-    /* 五線ガイドオーバーレイ */
+    /* 五線ガイドオーバーレイ（カメラ映像の上に確実に重ねる） */
     .staff-guide-overlay {
       position: absolute;
       inset: 0;
+      z-index: 10;
       pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
     }
 
     .guide-banner {
@@ -187,50 +187,57 @@
       top: 8px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.82);
       color: #fff;
       font-size: 0.78rem;
       font-weight: 700;
       padding: 4px 12px;
       border-radius: 999px;
       white-space: nowrap;
+      z-index: 12;
     }
 
-    .guide-box {
-      position: relative;
-      margin: 0 4%;
-      height: 44%;
-      border: 2px solid rgba(239, 68, 68, 0.85);
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 18% 0;
+    /* 5本線の配置枠（画面高さの34%位置から高さ32%分＝撮影後初期値と完全一致） */
+    .guide-staff-frame {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 34%;
+      height: 32%;
+      background: rgba(255, 255, 255, 0.08);
     }
 
     .guide-staff-line {
-      width: 100%;
-      height: 1.5px;
-      background: rgba(239, 68, 68, 0.9);
-      box-shadow: 0 0 2px rgba(255, 255, 255, 0.8);
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #ef4444;
+      box-shadow: 0 0 3px rgba(255, 255, 255, 0.95);
     }
+    .guide-staff-line:nth-child(1) { top: 0%; }
+    .guide-staff-line:nth-child(2) { top: 25%; }
+    .guide-staff-line:nth-child(3) { top: 50%; }
+    .guide-staff-line:nth-child(4) { top: 75%; }
+    .guide-staff-line:nth-child(5) { top: 100%; }
 
     .guide-clef-zone {
       position: absolute;
       left: 0;
-      top: 0;
-      bottom: 0;
+      top: 22%;
+      bottom: 22%;
       width: 18%;
-      background: rgba(239, 68, 68, 0.18);
-      border-right: 1.5px dashed rgba(239, 68, 68, 0.85);
+      background: rgba(239, 68, 68, 0.22);
+      border-right: 2px dashed #ef4444;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fee2e2;
-      font-size: 0.7rem;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+      font-size: 0.72rem;
       font-weight: 800;
       text-align: center;
+      line-height: 1.3;
     }
 
     .camera-actions {
@@ -565,7 +572,7 @@
 <body>
 
 <header>
-  <h1>🪈 リコーダー運指ナビ</h1>
+  <h1>🪈 リコーダー練習アプリVer2.1</h1>
   <div class="header-actions">
     <button class="btn btn-outline btn-sm" id="btnToggleSystem">式: ジャーマン</button>
     <button class="btn btn-outline btn-sm" id="btnSettings">⚙️ マイク感度</button>
@@ -608,8 +615,8 @@
         <video id="cameraVideo" autoplay playsinline muted></video>
         <div class="staff-guide-overlay">
           <div class="guide-banner">赤い5本線に「1段分の五線」を重ねて撮影</div>
-          <div class="guide-box">
-            <div class="guide-clef-zone">ト音記号<br>・拍子</div>
+          <div class="guide-clef-zone">ト音記号<br>・拍子</div>
+          <div class="guide-staff-frame">
             <div class="guide-staff-line"></div>
             <div class="guide-staff-line"></div>
             <div class="guide-staff-line"></div>
@@ -633,12 +640,12 @@
       <canvas id="previewCanvas"></canvas>
       <div class="calib-sliders">
         <label>
-          五線の上下位置: <span id="valTopY">36%</span>
-          <input type="range" id="sliderTopY" min="15" max="65" step="0.5" value="36" />
+          五線の上下位置: <span id="valTopY">34%</span>
+          <input type="range" id="sliderTopY" min="15" max="65" step="0.5" value="34" />
         </label>
         <label>
-          五線の幅（高さ）: <span id="valStaffH">28%</span>
-          <input type="range" id="sliderStaffH" min="12" max="50" step="0.5" value="28" />
+          五線の幅（高さ）: <span id="valStaffH">32%</span>
+          <input type="range" id="sliderStaffH" min="12" max="50" step="0.5" value="32" />
         </label>
         <label>
           左端スキップ（ト音記号）: <span id="valLeftSkip">18%</span>
@@ -725,7 +732,7 @@
   <a href="https://sites.google.com/view/k-system-lab/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" rel="noopener">
     K-System Lab | Educational Tools &amp; System Solutions
   </a>
-  <span class="app-version">v2.0</span>
+  <span class="app-version">Ver2.1</span>
 </footer>
 
 <script>
@@ -758,18 +765,18 @@ const NOTE_DEFS = {
 
 // 五線の段差（第1線=ミ E5 を基準0とした全音階ステップ）
 const STEP_TO_NOTE = {
-  "-2": "C5", // 下第一線（ド）
-  "-1": "D5", // 下第一間（レ）
-  "0":  "E5", // 第1線（ミ）
-  "1":  "F5", // 第1間（ファ）
-  "2":  "G5", // 第2線（ソ）
-  "3":  "A5", // 第2間（ラ）
-  "4":  "B5", // 第3線（シ）
-  "5":  "C6", // 第3間（高いド）
-  "6":  "D6", // 第4線（高いレ）
-  "7":  "E6", // 第4間（高いミ）
-  "8":  "F6", // 第5線（高いファ）
-  "9":  "G6"  // 上第一間（高いソ）
+  "-2": "C5",
+  "-1": "D5",
+  "0":  "E5",
+  "1":  "F5",
+  "2":  "G5",
+  "3":  "A5",
+  "4":  "B5",
+  "5":  "C6",
+  "6":  "D6",
+  "7":  "E6",
+  "8":  "F6",
+  "9":  "G6"
 };
 
 const PRESETS = {
@@ -800,7 +807,7 @@ let needSilenceBeforeNext = false;
 
 // カメラ・画像解析関連
 let cameraStream = null;
-let capturedImageCanvas = null; // 撮影または選択された元画像Canvas
+let capturedImageCanvas = null;
 
 // DOM要素
 const currNoteTitle = document.getElementById("currNoteTitle");
@@ -933,18 +940,32 @@ function captureFromVideo() {
   const video = document.getElementById("cameraVideo");
   if (!video.videoWidth) return;
 
+  // プレビュー枠（16:9 / object-fit: cover）で見えている範囲と一致させて切り出す
+  const viewport = document.querySelector(".camera-viewport");
+  const viewRatio = viewport.clientWidth / viewport.clientHeight;
+  const vidRatio = video.videoWidth / video.videoHeight;
+
+  let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
+  if (vidRatio > viewRatio) {
+    sw = video.videoHeight * viewRatio;
+    sx = (video.videoWidth - sw) / 2;
+  } else {
+    sh = video.videoWidth / viewRatio;
+    sy = (video.videoHeight - sh) / 2;
+  }
+
   const canvas = document.createElement("canvas");
   canvas.width = 960;
-  canvas.height = Math.round((video.videoHeight / video.videoWidth) * 960);
+  canvas.height = Math.round(960 / viewRatio);
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
   capturedImageCanvas = canvas;
   closeCameraScanner();
 
-  // ガイド枠の初期位置（中央付近）をセット
-  document.getElementById("sliderTopY").value = 36;
-  document.getElementById("sliderStaffH").value = 28;
+  // カメラ画面の赤い5本線（top: 34%, height: 32%）と完全一致する初期値
+  document.getElementById("sliderTopY").value = 34;
+  document.getElementById("sliderStaffH").value = 32;
   document.getElementById("sliderLeftSkip").value = 18;
   document.getElementById("calibrationArea").classList.add("open");
 
@@ -965,8 +986,8 @@ function loadFromImageFile(file) {
       capturedImageCanvas = canvas;
       closeCameraScanner();
 
-      document.getElementById("sliderTopY").value = 35;
-      document.getElementById("sliderStaffH").value = 30;
+      document.getElementById("sliderTopY").value = 34;
+      document.getElementById("sliderStaffH").value = 32;
       document.getElementById("sliderLeftSkip").value = 15;
       document.getElementById("calibrationArea").classList.add("open");
 
@@ -979,7 +1000,6 @@ function loadFromImageFile(file) {
 
 /**
  * ガイド枠基準のブラウザ内OMR（音符検出）
- * isInitial = true のときは新規曲として保存バーも更新する
  */
 function runLocalOMR(isInitial = false) {
   if (!capturedImageCanvas) return;
@@ -999,13 +1019,12 @@ function runLocalOMR(isInitial = false) {
 
   const topLineY = (topPct / 100) * h;
   const staffHeight = (staffHPct / 100) * h;
-  const bottomLineY = topLineY + staffHeight; // 第1線（ミ E5）
-  const lineGap = staffHeight / 4;          // 線と線の間隔
-  const halfStep = lineGap / 2;               // 1音階（線⇔間）の距離
+  const bottomLineY = topLineY + staffHeight;
+  const lineGap = staffHeight / 4;
+  const halfStep = lineGap / 2;
   const startX = Math.floor((leftSkipPct / 100) * w);
   const endX = Math.floor(w * 0.96);
 
-  // スキャン対象の上下マージン（高いソ〜低いドまで含む）
   const scanTop = Math.max(0, Math.floor(topLineY - lineGap * 2.2));
   const scanBottom = Math.min(h - 1, Math.floor(bottomLineY + lineGap * 2.2));
   const scanH = scanBottom - scanTop;
@@ -1014,14 +1033,12 @@ function runLocalOMR(isInitial = false) {
   const imgData = srcCtx.getImageData(0, scanTop, w, scanH);
   const data = imgData.data;
 
-  // グレースケール輝度配列
   const gray = new Uint8Array(w * scanH);
   for (let i = 0; i < w * scanH; i++) {
     const idx = i * 4;
     gray[i] = (data[idx] * 77 + data[idx + 1] * 150 + data[idx + 2] * 29) >> 8;
   }
 
-  // 積分画像で局所平均を求め、影や照明ムラに強い2値化を実施
   const integral = new Uint32Array((w + 1) * (scanH + 1));
   for (let y = 0; y < scanH; y++) {
     let rowSum = 0;
@@ -1031,7 +1048,7 @@ function runLocalOMR(isInitial = false) {
     }
   }
 
-  const bin = new Uint8Array(w * scanH); // 1 = 黒画素, 0 = 白背景
+  const bin = new Uint8Array(w * scanH);
   const r = Math.max(12, Math.round(lineGap * 1.4));
   const contrastOffset = Math.max(12, Math.round((255 - darkThresh) * 0.24));
 
@@ -1055,7 +1072,6 @@ function runLocalOMR(isInitial = false) {
     }
   }
 
-  // 細い五線（水平線）と細い符幹・小節線（垂直線）を除去して「音符の玉（符頭）」だけ残す
   const minThickness = Math.max(2, Math.floor(lineGap * 0.24));
   const core = new Uint8Array(w * scanH);
 
@@ -1063,7 +1079,6 @@ function runLocalOMR(isInitial = false) {
     for (let x = startX; x < endX; x++) {
       if (!bin[y * w + x]) continue;
 
-      // 縦方向に一定以上の厚みがあるか（＝横一線の五線を除外）
       let vSpan = 1;
       for (let dy = 1; dy <= minThickness + 2; dy++) {
         if (bin[(y - dy) * w + x]) vSpan++;
@@ -1075,7 +1090,6 @@ function runLocalOMR(isInitial = false) {
       }
       if (vSpan < minThickness * 2) continue;
 
-      // 横方向に一定以上の厚みがあるか（＝縦棒・小節線を除外）
       let hSpan = 1;
       for (let dx = 1; dx <= minThickness + 2; dx++) {
         if (x - dx >= 0 && bin[y * w + (x - dx)]) hSpan++;
@@ -1091,7 +1105,6 @@ function runLocalOMR(isInitial = false) {
     }
   }
 
-  // 連結成分ラベリング（BFS）で音符の玉候補を抽出
   const visited = new Uint8Array(w * scanH);
   const blobs = [];
 
@@ -1129,7 +1142,6 @@ function runLocalOMR(isInitial = false) {
 
       const bw = maxX - minX + 1;
       const bh = maxY - minY + 1;
-      // 符頭（音符の玉）らしいサイズ・縦横比でフィルタリング
       if (
         bw >= lineGap * 0.45 && bw <= lineGap * 2.2 &&
         bh >= lineGap * 0.40 && bh <= lineGap * 1.9 &&
@@ -1145,7 +1157,6 @@ function runLocalOMR(isInitial = false) {
     }
   }
 
-  // 左から右へ並べ替え＆近接重複（白玉の左右分割など）を統合
   blobs.sort((a, b) => a.cx - b.cx);
   const merged = [];
   for (const b of blobs) {
@@ -1158,7 +1169,6 @@ function runLocalOMR(isInitial = false) {
     }
   }
 
-  // Y座標から音名（C5〜G6）へ変換
   const detectedResults = [];
   for (const item of merged) {
     const stepIndex = Math.round((bottomLineY - item.cy) / halfStep);
@@ -1174,20 +1184,17 @@ function runLocalOMR(isInitial = false) {
     }
   }
 
-  // プレビューCanvasに重ね合わせ描画（赤の5本線＋緑の検出マーク）
   const prevCanvas = document.getElementById("previewCanvas");
   prevCanvas.width = w;
   prevCanvas.height = h;
   const pCtx = prevCanvas.getContext("2d");
   pCtx.drawImage(capturedImageCanvas, 0, 0);
 
-  // スキップ領域
   pCtx.fillStyle = "rgba(239, 68, 68, 0.18)";
   pCtx.fillRect(0, scanTop, startX, scanH);
 
-  // 5本線の描画
-  pCtx.strokeStyle = "rgba(239, 68, 68, 0.85)";
-  pCtx.lineWidth = 2;
+  pCtx.strokeStyle = "rgba(239, 68, 68, 0.9)";
+  pCtx.lineWidth = 2.5;
   for (let i = 0; i < 5; i++) {
     const ly = topLineY + i * lineGap;
     pCtx.beginPath();
@@ -1196,7 +1203,6 @@ function runLocalOMR(isInitial = false) {
     pCtx.stroke();
   }
 
-  // 検出音符の描画
   pCtx.font = "bold 20px sans-serif";
   pCtx.textAlign = "center";
   for (const det of detectedResults) {
@@ -1211,7 +1217,6 @@ function runLocalOMR(isInitial = false) {
     pCtx.fillText(det.jp, det.cx, scanTop + 24);
   }
 
-  // アプリの楽譜リストへ反映
   if (detectedResults.length > 0) {
     notes = detectedResults.map(d => d.noteKey);
     currentIndex = 0;
