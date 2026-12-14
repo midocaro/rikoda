@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>リコーダー練習アプリVer3.0</title>
+  <title>リコーダー練習アプリVer3.1</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -182,7 +182,7 @@
       border-radius: 12px;
       overflow: hidden;
       border: 2px solid #334155;
-      touch-action: none; /* ブラウザ標準のスクロール・ズームを無効化してピンチ操作に専念 */
+      touch-action: none;
       cursor: grab;
     }
     .canvas-stage-wrap:active {
@@ -208,18 +208,24 @@
       pointer-events: none;
     }
 
-    /* 回転・微調整コントロール */
+    /* 赤線幅・傾き・微調整コントロール */
     .align-tools {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
       gap: 8px;
-      align-items: center;
-      justify-content: space-between;
       margin-top: 8px;
       background: #f8fafc;
-      padding: 8px 10px;
+      padding: 10px;
       border-radius: 10px;
       border: 1px solid #e2e8f0;
+    }
+
+    .tool-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
     }
 
     .tool-cluster {
@@ -230,6 +236,14 @@
       font-size: 0.78rem;
       font-weight: 700;
       color: #334155;
+    }
+
+    .staff-width-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 5px 10px;
+      border-radius: 8px;
+      color: #991b1b;
     }
 
     .align-commit-bar {
@@ -529,7 +543,7 @@
 <body>
 
 <header>
-  <h1>🪈 リコーダー練習アプリVer3.0</h1>
+  <h1>🪈 リコーダー練習アプリVer3.1</h1>
   <div class="header-actions">
     <button class="btn btn-outline btn-sm" id="btnToggleSystem">式: ジャーマン</button>
     <button class="btn btn-outline btn-sm" id="btnSettings">⚙️ マイク感度</button>
@@ -575,12 +589,12 @@
     <!-- ピンチ＆ドラッグ五線位置合わせワークスペース -->
     <div id="alignWorkspace">
       <div class="align-header">
-        <span style="font-weight:800; font-size:0.9rem; color:#0f172a;">📐 楽譜を赤い5本線に重ねて読み取り</span>
+        <span style="font-weight:800; font-size:0.9rem; color:#0f172a;">📐 楽譜と赤い5本線を重ねて読み取り</span>
         <button class="btn btn-outline btn-sm" id="btnCloseAlign">閉じる</button>
       </div>
 
       <div class="align-hint">
-        👆 <strong>1本指で移動</strong>・<strong>2本指ピンチで拡大縮小</strong>して、赤い5本線と楽譜の五線を重ねてください（左の青い縦線より右の音符を読み取ります）。
+        👆 <strong>1行まるごと画面に入るように画像を縮小</strong>し、下の<strong>「赤線の幅」</strong>スライダーで赤い5本線の間隔を五線にピタッと合わせてください。
       </div>
 
       <div class="canvas-stage-wrap" id="canvasStageWrap">
@@ -588,25 +602,35 @@
         <div class="detected-badge-float" id="detectedCountBadge">検出: 0音</div>
       </div>
 
-      <!-- 傾き・開始位置・濃さ微調整 -->
+      <!-- 赤線幅・傾き・開始位置・濃さ微調整 -->
       <div class="align-tools">
-        <div class="tool-cluster">
-          <span>傾き:</span>
-          <button class="btn btn-outline btn-sm" id="btnRotLeft">↺ -1°</button>
-          <span id="angleLabel" style="min-width:38px; text-align:center;">0°</span>
-          <button class="btn btn-outline btn-sm" id="btnRotRight">↻ +1°</button>
+        <div class="tool-row">
+          <div class="tool-cluster staff-width-box">
+            <span>📏 赤線の幅（間隔）:</span>
+            <input type="range" id="staffHeightSlider" min="8" max="45" step="0.5" value="16" style="width:125px; vertical-align:middle;" />
+            <span id="staffHeightLabel" style="min-width:36px;">16%</span>
+          </div>
+
+          <div class="tool-cluster">
+            <span>傾き:</span>
+            <button class="btn btn-outline btn-sm" id="btnRotLeft">↺ -0.5°</button>
+            <span id="angleLabel" style="min-width:42px; text-align:center;">0°</span>
+            <button class="btn btn-outline btn-sm" id="btnRotRight">↻ +0.5°</button>
+          </div>
         </div>
 
-        <div class="tool-cluster">
-          <label>開始線(左):
-            <input type="range" id="startLineSlider" min="5" max="40" step="1" value="16" style="width:85px; vertical-align:middle;" />
-          </label>
-          <label>終了線(右):
-            <input type="range" id="endLineSlider" min="60" max="98" step="1" value="95" style="width:85px; vertical-align:middle;" />
-          </label>
-          <label>濃さ:
-            <input type="range" id="darknessSlider" min="75" max="185" step="5" value="130" style="width:75px; vertical-align:middle;" />
-          </label>
+        <div class="tool-row">
+          <div class="tool-cluster">
+            <label>開始線(左):
+              <input type="range" id="startLineSlider" min="4" max="35" step="1" value="12" style="width:85px; vertical-align:middle;" />
+            </label>
+            <label>終了線(右):
+              <input type="range" id="endLineSlider" min="65" max="99" step="1" value="96" style="width:85px; vertical-align:middle;" />
+            </label>
+            <label>濃さ:
+              <input type="range" id="darknessSlider" min="75" max="185" step="5" value="130" style="width:75px; vertical-align:middle;" />
+            </label>
+          </div>
         </div>
       </div>
 
@@ -695,7 +719,7 @@
   <a href="https://sites.google.com/view/k-system-lab/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" rel="noopener">
     K-System Lab | Educational Tools &amp; System Solutions
   </a>
-  <span class="app-version">Ver3.0</span>
+  <span class="app-version">Ver3.1</span>
 </footer>
 
 <script>
@@ -770,7 +794,7 @@ let needSilenceBeforeNext = false;
 // ピンチ＆ドラッグ位置合わせ関連
 let loadedScoreImg = null;
 let imgTransform = { x: 0, y: 0, scale: 1, angle: 0 };
-let latestDetectedNotes = []; // 現在5本線上で検出中の音符リスト
+let latestDetectedNotes = [];
 let omrDebounceTimer = null;
 
 // DOM要素
@@ -869,7 +893,7 @@ function init() {
 }
 
 // ==========================================
-// ピンチ・ドラッグ・回転による五線位置合わせ＆OMR
+// ピンチ・ドラッグ・赤線幅調整による五線位置合わせ＆OMR
 // ==========================================
 function handleImageFileSelected(file) {
   const reader = new FileReader();
@@ -880,16 +904,16 @@ function handleImageFileSelected(file) {
       document.getElementById("alignWorkspace").classList.add("open");
       document.getElementById("btnReopenAlign").style.display = "inline-flex";
 
-      // Canvasサイズ同期
+      // 狭い赤線間隔でも精密に読み取れるよう高解像度Canvasを設定
       const rect = canvasStageWrap.getBoundingClientRect();
-      alignCanvas.width = Math.max(600, Math.round(rect.width * 1.5));
-      alignCanvas.height = Math.max(260, Math.round(rect.height * 1.5));
+      alignCanvas.width = Math.max(1000, Math.round(rect.width * 2));
+      alignCanvas.height = Math.max(360, Math.round(rect.height * 2));
 
-      // 初期位置: 横幅を画面幅にフィットさせ、上部に配置
-      const initScale = alignCanvas.width / img.width;
+      // 初期状態: 画像の横幅がCanvas横幅にぴったり収まる倍率で中央配置
+      const initScale = (alignCanvas.width * 0.94) / img.width;
       imgTransform = {
         x: alignCanvas.width / 2,
-        y: (img.height * initScale) / 2,
+        y: alignCanvas.height / 2,
         scale: initScale,
         angle: 0
       };
@@ -903,11 +927,14 @@ function handleImageFileSelected(file) {
 }
 
 /**
- * 固定の赤い5本線のジオメトリ（スリム設計：1小節〜4小節が余裕で入る幅）
+ * 赤い5本線のジオメトリ（スライダーで高さ・間隔を自由に調整可能）
  */
 function getStaffGeometry(w, h) {
-  const staffHeight = Math.round(h * 0.25); // スリムな高さ（全体の1/4）
-  const topLineY = Math.round((h - staffHeight) * 0.54);
+  const heightPct = parseFloat(document.getElementById("staffHeightSlider").value);
+  document.getElementById("staffHeightLabel").textContent = `${heightPct}%`;
+
+  const staffHeight = Math.round((heightPct / 100) * h);
+  const topLineY = Math.round((h - staffHeight) * 0.55);
   const bottomLineY = topLineY + staffHeight;
   const lineGap = staffHeight / 4;
   const startPct = parseFloat(document.getElementById("startLineSlider").value);
@@ -918,7 +945,7 @@ function getStaffGeometry(w, h) {
 }
 
 /**
- * 現在の画像変形状態でオフスクリーンCanvasに画像を描画し、OMR解析を実行
+ * 現在の画像変形状態と赤線間隔でOMR解析を実行
  */
 function runOMRFromAlignedView() {
   if (!loadedScoreImg) return [];
@@ -929,13 +956,11 @@ function runOMRFromAlignedView() {
   const halfStep = lineGap / 2;
   const darkThresh = parseInt(document.getElementById("darknessSlider").value, 10);
 
-  // スキャン帯（高いソ〜低いドまで）
   const scanTop = Math.max(0, Math.floor(topLineY - lineGap * 2.2));
   const scanBottom = Math.min(h - 1, Math.floor(bottomLineY + lineGap * 2.2));
   const scanH = scanBottom - scanTop;
-  if (scanH <= 10 || endX <= startX + 20) return [];
+  if (scanH <= 8 || endX <= startX + 20) return [];
 
-  // オフスクリーンに現在の位置・拡大率・回転のまま画像を描画
   const offCanvas = document.createElement("canvas");
   offCanvas.width = w;
   offCanvas.height = h;
@@ -953,14 +978,13 @@ function runOMRFromAlignedView() {
   const imgData = oCtx.getImageData(0, scanTop, w, scanH);
   const data = imgData.data;
 
-  // グレースケール化
   const gray = new Uint8Array(w * scanH);
   for (let i = 0; i < w * scanH; i++) {
     const idx = i * 4;
     gray[i] = (data[idx] * 77 + data[idx + 1] * 150 + data[idx + 2] * 29) >> 8;
   }
 
-  // 積分画像による適応的2値化（影・照明ムラ耐性）
+  // 積分画像による局所適応2値化
   const integral = new Uint32Array((w + 1) * (scanH + 1));
   for (let y = 0; y < scanH; y++) {
     let rowSum = 0;
@@ -971,7 +995,7 @@ function runOMRFromAlignedView() {
   }
 
   const bin = new Uint8Array(w * scanH);
-  const r = Math.max(10, Math.round(lineGap * 1.4));
+  const r = Math.max(8, Math.round(lineGap * 1.4));
   const contrastOffset = Math.max(10, Math.round((255 - darkThresh) * 0.22));
 
   for (let y = 0; y < scanH; y++) {
@@ -994,8 +1018,9 @@ function runOMRFromAlignedView() {
     }
   }
 
-  // 細い水平線（五線）と垂直線（符幹・小節線）を除去して音符の玉だけ残す
-  const minThick = Math.max(2, Math.floor(lineGap * 0.23));
+  // 狭い五線幅でも小さな音符の玉を消さないよう厚みを自動調整
+  const minThick = lineGap < 9 ? 1 : Math.max(2, Math.floor(lineGap * 0.22));
+  const reqSpan = lineGap < 9 ? 3 : minThick * 2;
   const core = new Uint8Array(w * scanH);
 
   for (let y = minThick; y < scanH - minThick; y++) {
@@ -1011,7 +1036,7 @@ function runOMRFromAlignedView() {
         if (bin[(y + dy) * w + x]) vSpan++;
         else break;
       }
-      if (vSpan < minThick * 2) continue;
+      if (vSpan < reqSpan) continue;
 
       let hSpan = 1;
       for (let dx = 1; dx <= minThick + 2; dx++) {
@@ -1022,13 +1047,12 @@ function runOMRFromAlignedView() {
         if (bin[y * w + (x + dx)]) hSpan++;
         else break;
       }
-      if (hSpan < minThick * 2) continue;
+      if (hSpan < reqSpan) continue;
 
       core[y * w + x] = 1;
     }
   }
 
-  // 連結成分抽出（BFS）
   const visited = new Uint8Array(w * scanH);
   const blobs = [];
 
@@ -1067,9 +1091,9 @@ function runOMRFromAlignedView() {
       const bw = maxX - minX + 1;
       const bh = maxY - minY + 1;
       if (
-        bw >= lineGap * 0.42 && bw <= lineGap * 2.3 &&
-        bh >= lineGap * 0.38 && bh <= lineGap * 2.0 &&
-        count >= Math.max(6, lineGap * lineGap * 0.12)
+        bw >= lineGap * 0.40 && bw <= lineGap * 2.4 &&
+        bh >= lineGap * 0.35 && bh <= lineGap * 2.1 &&
+        count >= Math.max(4, lineGap * lineGap * 0.11)
       ) {
         blobs.push({
           cx: sumX / count,
@@ -1110,7 +1134,7 @@ function runOMRFromAlignedView() {
 }
 
 /**
- * 位置合わせCanvasの描画（画像＋固定赤い5本線＋検出結果オーバーレイ）
+ * 位置合わせCanvasの描画
  */
 function drawAlignCanvas(runImmediately = false) {
   if (!loadedScoreImg) return;
@@ -1122,7 +1146,6 @@ function drawAlignCanvas(runImmediately = false) {
   ctx.fillStyle = "#1e293b";
   ctx.fillRect(0, 0, w, h);
 
-  // 楽譜画像の描画
   ctx.save();
   ctx.translate(imgTransform.x, imgTransform.y);
   ctx.rotate((imgTransform.angle * Math.PI) / 180);
@@ -1134,7 +1157,7 @@ function drawAlignCanvas(runImmediately = false) {
   const scanTop = Math.max(0, Math.floor(topLineY - lineGap * 2.2));
   const scanBottom = Math.min(h - 1, Math.floor(bottomLineY + lineGap * 2.2));
 
-  // 左右の除外ゾーン（暗くマスク）
+  // 左右の除外ゾーン
   ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
   ctx.fillRect(0, 0, startX, h);
   ctx.fillRect(endX, 0, w - endX, h);
@@ -1151,7 +1174,7 @@ function drawAlignCanvas(runImmediately = false) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 固定の赤い5本線
+  // 赤い5本線
   ctx.strokeStyle = "rgba(239, 68, 68, 0.92)";
   ctx.lineWidth = 2;
   for (let i = 0; i < 5; i++) {
@@ -1162,7 +1185,6 @@ function drawAlignCanvas(runImmediately = false) {
     ctx.stroke();
   }
 
-  // OMR解析実行（ドラッグ中は軽量化のためデバウンス）
   const executeOMR = () => {
     latestDetectedNotes = runOMRFromAlignedView();
     document.getElementById("detectedCountBadge").textContent = `検出: ${latestDetectedNotes.length}音`;
@@ -1183,22 +1205,20 @@ function renderDetectedOverlay() {
   const w = alignCanvas.width;
   const h = alignCanvas.height;
   const { topLineY, lineGap } = getStaffGeometry(w, h);
-  const labelY = Math.max(22, topLineY - lineGap * 1.4);
+  const labelY = Math.max(26, topLineY - lineGap * 1.6);
 
   const ctx = alignCanvas.getContext("2d");
-  ctx.font = "bold 18px sans-serif";
+  ctx.font = "bold 20px sans-serif";
   ctx.textAlign = "center";
 
   for (const det of latestDetectedNotes) {
-    // 音符の玉の緑丸
     ctx.fillStyle = "rgba(16, 185, 129, 0.85)";
     ctx.beginPath();
-    ctx.arc(det.cx, det.cy, Math.max(7, lineGap * 0.45), 0, Math.PI * 2);
+    ctx.arc(det.cx, det.cy, Math.max(6, lineGap * 0.48), 0, Math.PI * 2);
     ctx.fill();
 
-    // 上部の音名ラベル
     ctx.fillStyle = "rgba(6, 78, 59, 0.9)";
-    ctx.fillRect(det.cx - 22, labelY - 18, 44, 23);
+    ctx.fillRect(det.cx - 22, labelY - 19, 44, 24);
     ctx.fillStyle = "#ffffff";
     ctx.fillText(det.jp, det.cx, labelY);
   }
@@ -1211,7 +1231,7 @@ function setupPinchAndDrag() {
   let isDragging = false;
   let lastMouse = { x: 0, y: 0 };
 
-  let lastTouchMode = "none"; // "pan" | "pinch"
+  let lastTouchMode = "none";
   let lastTouchPos = { x: 0, y: 0 };
   let lastPinchDist = 0;
   let lastPinchCenter = { x: 0, y: 0 };
@@ -1224,7 +1244,6 @@ function setupPinchAndDrag() {
     };
   };
 
-  // タッチ開始
   alignCanvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
     if (e.touches.length === 1) {
@@ -1239,7 +1258,6 @@ function setupPinchAndDrag() {
     }
   }, { passive: false });
 
-  // タッチ移動
   alignCanvas.addEventListener("touchmove", (e) => {
     e.preventDefault();
     if (e.touches.length === 1 && lastTouchMode === "pan") {
@@ -1256,10 +1274,9 @@ function setupPinchAndDrag() {
 
       if (lastTouchMode === "pinch" && lastPinchDist > 10) {
         const ratio = dist / lastPinchDist;
-        const newScale = Math.max(0.2, Math.min(6.0, imgTransform.scale * ratio));
+        const newScale = Math.max(0.05, Math.min(8.0, imgTransform.scale * ratio));
         const actualRatio = newScale / imgTransform.scale;
 
-        // ピンチ中心を軸に拡大縮小＋パン移動
         imgTransform.x = center.x - (lastPinchCenter.x - imgTransform.x) * actualRatio;
         imgTransform.y = center.y - (lastPinchCenter.y - imgTransform.y) * actualRatio;
         imgTransform.scale = newScale;
@@ -1282,7 +1299,6 @@ function setupPinchAndDrag() {
     }
   });
 
-  // PCマウスドラッグ＆ホイールズーム対応
   alignCanvas.addEventListener("mousedown", (e) => {
     isDragging = true;
     lastMouse = toCanvasCoords(e.clientX, e.clientY);
@@ -1308,7 +1324,7 @@ function setupPinchAndDrag() {
     e.preventDefault();
     const p = toCanvasCoords(e.clientX, e.clientY);
     const factor = e.deltaY < 0 ? 1.08 : 0.92;
-    const newScale = Math.max(0.2, Math.min(6.0, imgTransform.scale * factor));
+    const newScale = Math.max(0.05, Math.min(8.0, imgTransform.scale * factor));
     const actualRatio = newScale / imgTransform.scale;
     imgTransform.x = p.x - (p.x - imgTransform.x) * actualRatio;
     imgTransform.y = p.y - (p.y - imgTransform.y) * actualRatio;
@@ -1605,21 +1621,21 @@ document.getElementById("btnReopenAlign").onclick = () => {
   drawAlignCanvas(true);
 };
 
-// 回転微調整
+// 回転微調整（0.5度刻み）
 document.getElementById("btnRotLeft").onclick = () => {
-  imgTransform.angle = Math.round((imgTransform.angle - 1) * 10) / 10;
+  imgTransform.angle = Math.round((imgTransform.angle - 0.5) * 10) / 10;
   document.getElementById("angleLabel").textContent = `${imgTransform.angle}°`;
   drawAlignCanvas(true);
 };
 
 document.getElementById("btnRotRight").onclick = () => {
-  imgTransform.angle = Math.round((imgTransform.angle + 1) * 10) / 10;
+  imgTransform.angle = Math.round((imgTransform.angle + 0.5) * 10) / 10;
   document.getElementById("angleLabel").textContent = `${imgTransform.angle}°`;
   drawAlignCanvas(true);
 };
 
-// 開始線・終了線・濃さスライダー
-["startLineSlider", "endLineSlider", "darknessSlider"].forEach(id => {
+// 赤線の幅・開始線・終了線・濃さスライダー
+["staffHeightSlider", "startLineSlider", "endLineSlider", "darknessSlider"].forEach(id => {
   document.getElementById(id).oninput = () => drawAlignCanvas(true);
 });
 
@@ -1627,7 +1643,7 @@ document.getElementById("btnRotRight").onclick = () => {
 document.getElementById("btnCommitReplace").onclick = () => {
   const detected = runOMRFromAlignedView();
   if (detected.length === 0) {
-    alert("赤い5本線の上で音符が検出されませんでした。線の位置や濃さを調整してください。");
+    alert("赤い5本線の上で音符が検出されませんでした。赤線の幅や位置、濃さを調整してください。");
     return;
   }
   notes = detected.map(d => d.noteKey);
@@ -1650,7 +1666,7 @@ document.getElementById("btnCommitReplace").onclick = () => {
 document.getElementById("btnCommitAppend").onclick = () => {
   const detected = runOMRFromAlignedView();
   if (detected.length === 0) {
-    alert("赤い5本線の上で音符が検出されませんでした。線の位置や濃さを調整してください。");
+    alert("赤い5本線の上で音符が検出されませんでした。赤線の幅や位置、濃さを調整してください。");
     return;
   }
   const addedKeys = detected.map(d => d.noteKey);
