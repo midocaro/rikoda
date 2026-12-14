@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>リコーダー練習アプリVer5.0</title>
+  <title>リコーダー練習アプリVer6.0</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -387,7 +387,7 @@
       gap: 6px;
     }
 
-    /* 音符リスト（楽譜シーケンス） */
+    /* 五線譜表示エリア */
     .sequence-header {
       display: flex;
       justify-content: space-between;
@@ -397,63 +397,29 @@
       gap: 6px;
     }
 
-    .sequence-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      max-height: 170px;
-      overflow-y: auto;
-      padding: 4px;
+    .score-scroll-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: #fffdf9;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 4px 0;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .score-note-group {
+      cursor: pointer;
+    }
+
+    .score-note-group:hover .note-hit-bg {
+      fill: rgba(37, 99, 235, 0.08);
     }
 
     .empty-sequence-msg {
       font-size: 0.84rem;
       color: var(--muted);
-      padding: 10px;
-      background: #f8fafc;
-      border: 1.5px dashed #cbd5e1;
-      border-radius: 10px;
-      width: 100%;
+      padding: 16px 10px;
       text-align: center;
-    }
-
-    .note-chip {
-      padding: 6px 10px;
-      border-radius: 10px;
-      border: 1.5px solid #cbd5e1;
-      background: #fff;
-      font-weight: 800;
-      font-size: 0.9rem;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      min-width: 48px;
-      transition: all 0.12s;
-    }
-
-    .note-chip small {
-      font-size: 0.65rem;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .note-chip.done {
-      background: #dcfce7;
-      border-color: #86efac;
-      color: #166534;
-    }
-
-    .note-chip.active {
-      background: var(--primary);
-      border-color: var(--primary-dark);
-      color: #fff;
-      transform: scale(1.08);
-      box-shadow: 0 3px 8px rgba(37, 99, 235, 0.3);
-    }
-
-    .note-chip.active small {
-      color: #dbeafe;
     }
 
     /* 1タップ音名パッド＆編集バー */
@@ -552,7 +518,7 @@
 <body>
 
 <header>
-  <h1>🪈 リコーダー練習アプリVer5.0</h1>
+  <h1>🪈 リコーダー練習アプリVer6.0</h1>
   <div class="header-actions">
     <button class="btn btn-outline btn-sm" id="btnToggleSystem">式: ジャーマン</button>
     <button class="btn btn-outline btn-sm" id="btnSettings">⚙️ マイク感度</button>
@@ -655,13 +621,13 @@
     </div>
   </div>
 
-  <!-- 音符シーケンス＆1タップ修正エリア -->
+  <!-- 五線譜（ドレミ表記入り）＆1タップ修正エリア -->
   <div class="card">
     <div class="sequence-header">
-      <span style="font-weight:800; font-size:0.9rem;">🎵 楽譜の音符リスト（タップで移動・修正）</span>
+      <span style="font-weight:800; font-size:0.9rem;">🎼 楽譜（音符をタップで移動・修正）</span>
       <button class="btn btn-outline btn-sm" id="btnToggleEdit">✏️ 音符を修正 / 追加</button>
     </div>
-    <div class="sequence-list" id="sequenceList"></div>
+    <div class="score-scroll-wrap" id="scoreScrollWrap"></div>
 
     <div class="edit-bar" id="editBar">
       <div class="edit-mode-row">
@@ -696,42 +662,41 @@
   <a href="https://sites.google.com/view/k-system-lab/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" rel="noopener">
     K-System Lab | Educational Tools &amp; System Solutions
   </a>
-  <span class="app-version">Ver5.0</span>
+  <span class="app-version">Ver6.0</span>
 </footer>
 
 <script>
 /**
  * ソプラノリコーダー運指データ
- * 配列順: [裏(親指), 左1(人), 左2(中), 左3(薬), 右1(人), 右2(中), 右3(薬), 右4(小)]
- * 値: 1 = 全閉, 0.5 = 半開(サミング), 0 = 開放
+ * step: 五線の第1線(E5)を0とした半音階ステップ位置（C5=-2, D5=-1, E5=0, F5=1, G5=2, A5=3, B5=4, C6=5, D6=6, E6=7, F6=8, G6=9）
+ * sharp: 臨時記号♯を表示するかどうか
  */
 const NOTE_DEFS = {
-  "C5":  { jp: "ド",     desc: "低いド",   midi: 72, g: [1, 1,1,1, 1,1,1,1],   b: [1, 1,1,1, 1,1,1,1] },
-  "C#5": { jp: "ド♯",   desc: "低いド♯", midi: 73, g: [1, 1,1,1, 1,1,1,0.5], b: [1, 1,1,1, 1,1,1,0.5] },
-  "D5":  { jp: "レ",     desc: "低いレ",   midi: 74, g: [1, 1,1,1, 1,1,1,0],   b: [1, 1,1,1, 1,1,1,0] },
-  "D#5": { jp: "レ♯",   desc: "低いレ♯", midi: 75, g: [1, 1,1,1, 1,1,0.5,0], b: [1, 1,1,1, 1,1,0.5,0] },
-  "E5":  { jp: "ミ",     desc: "低いミ",   midi: 76, g: [1, 1,1,1, 1,1,0,0],   b: [1, 1,1,1, 1,1,0,0] },
-  "F5":  { jp: "ファ",   desc: "低いファ", midi: 77, g: [1, 1,1,1, 1,0,0,0],   b: [1, 1,1,1, 1,0,1,1] },
-  "F#5": { jp: "ファ♯", desc: "低いファ♯",midi: 78, g: [1, 1,1,1, 0,1,1,0],   b: [1, 1,1,1, 0,1,1,1] },
-  "G5":  { jp: "ソ",     desc: "ソ",       midi: 79, g: [1, 1,1,1, 0,0,0,0],   b: [1, 1,1,1, 0,0,0,0] },
-  "G#5": { jp: "ソ♯",   desc: "ソ♯",     midi: 80, g: [1, 1,1,0, 1,1,0,0],   b: [1, 1,1,0, 1,1,0,0] },
-  "A5":  { jp: "ラ",     desc: "ラ",       midi: 81, g: [1, 1,1,0, 0,0,0,0],   b: [1, 1,1,0, 0,0,0,0] },
-  "A#5": { jp: "シ♭",   desc: "シ♭",     midi: 82, g: [1, 1,0,1, 1,0,0,0],   b: [1, 1,0,1, 1,0,0,0] },
-  "B5":  { jp: "シ",     desc: "シ",       midi: 83, g: [1, 1,0,0, 0,0,0,0],   b: [1, 1,0,0, 0,0,0,0] },
-  "C6":  { jp: "高いド", desc: "高いド",   midi: 84, g: [1, 0,1,0, 0,0,0,0],   b: [1, 0,1,0, 0,0,0,0] },
-  "C#6": { jp: "高いド♯",desc: "高いド♯", midi: 85, g: [0, 1,1,0, 0,0,0,0],   b: [0, 1,1,0, 0,0,0,0] },
-  "D6":  { jp: "高いレ", desc: "高いレ",   midi: 86, g: [0, 0,1,0, 0,0,0,0],   b: [0, 0,1,0, 0,0,0,0] },
-  "D#6": { jp: "高いレ♯",desc: "高いレ♯", midi: 87, g: [0, 0,1,1, 1,1,1,0],   b: [0, 0,1,1, 1,1,1,0] },
-  "E6":  { jp: "高いミ", desc: "高いミ(半開)",midi:88,g: [0.5,1,1,1,1,1,0,0],   b: [0.5,1,1,1,1,1,0,0] },
-  "F6":  { jp: "高いファ",desc:"高いファ(半開)",midi:89,g:[0.5,1,1,1,1,0,0,0],   b: [0.5,1,1,1,1,0,1,0] },
-  "G6":  { jp: "高いソ", desc: "高いソ(半開)",midi:91,g: [0.5,1,1,1,0,0,0,0],   b: [0.5,1,1,1,0,0,0,0] }
+  "C5":  { jp: "ド",      desc: "低いド",       midi: 72, step: -2, sharp: false, g: [1, 1,1,1, 1,1,1,1],   b: [1, 1,1,1, 1,1,1,1] },
+  "C#5": { jp: "ド♯",    desc: "低いド♯",     midi: 73, step: -2, sharp: true,  g: [1, 1,1,1, 1,1,1,0.5], b: [1, 1,1,1, 1,1,1,0.5] },
+  "D5":  { jp: "レ",      desc: "低いレ",       midi: 74, step: -1, sharp: false, g: [1, 1,1,1, 1,1,1,0],   b: [1, 1,1,1, 1,1,1,0] },
+  "D#5": { jp: "レ♯",    desc: "低いレ♯",     midi: 75, step: -1, sharp: true,  g: [1, 1,1,1, 1,1,0.5,0], b: [1, 1,1,1, 1,1,0.5,0] },
+  "E5":  { jp: "ミ",      desc: "低いミ",       midi: 76, step:  0, sharp: false, g: [1, 1,1,1, 1,1,0,0],   b: [1, 1,1,1, 1,1,0,0] },
+  "F5":  { jp: "ファ",    desc: "低いファ",     midi: 77, step:  1, sharp: false, g: [1, 1,1,1, 1,0,0,0],   b: [1, 1,1,1, 1,0,1,1] },
+  "F#5": { jp: "ファ♯",  desc: "低いファ♯",   midi: 78, step:  1, sharp: true,  g: [1, 1,1,1, 0,1,1,0],   b: [1, 1,1,1, 0,1,1,1] },
+  "G5":  { jp: "ソ",      desc: "ソ",           midi: 79, step:  2, sharp: false, g: [1, 1,1,1, 0,0,0,0],   b: [1, 1,1,1, 0,0,0,0] },
+  "G#5": { jp: "ソ♯",    desc: "ソ♯",         midi: 80, step:  2, sharp: true,  g: [1, 1,1,0, 1,1,0,0],   b: [1, 1,1,0, 1,1,0,0] },
+  "A5":  { jp: "ラ",      desc: "ラ",           midi: 81, step:  3, sharp: false, g: [1, 1,1,0, 0,0,0,0],   b: [1, 1,1,0, 0,0,0,0] },
+  "A#5": { jp: "シ♭",    desc: "シ♭",         midi: 82, step:  3, sharp: true,  g: [1, 1,0,1, 1,0,0,0],   b: [1, 1,0,1, 1,0,0,0] },
+  "B5":  { jp: "シ",      desc: "シ",           midi: 83, step:  4, sharp: false, g: [1, 1,0,0, 0,0,0,0],   b: [1, 1,0,0, 0,0,0,0] },
+  "C6":  { jp: "高いド",  desc: "高いド",       midi: 84, step:  5, sharp: false, g: [1, 0,1,0, 0,0,0,0],   b: [1, 0,1,0, 0,0,0,0] },
+  "C#6": { jp: "高いド♯",desc: "高いド♯",     midi: 85, step:  5, sharp: true,  g: [0, 1,1,0, 0,0,0,0],   b: [0, 1,1,0, 0,0,0,0] },
+  "D6":  { jp: "高いレ",  desc: "高いレ",       midi: 86, step:  6, sharp: false, g: [0, 0,1,0, 0,0,0,0],   b: [0, 0,1,0, 0,0,0,0] },
+  "D#6": { jp: "高いレ♯",desc: "高いレ♯",     midi: 87, step:  6, sharp: true,  g: [0, 0,1,1, 1,1,1,0],   b: [0, 0,1,1, 1,1,1,0] },
+  "E6":  { jp: "高いミ",  desc: "高いミ(半開)", midi: 88, step:  7, sharp: false, g: [0.5,1,1,1,1,1,0,0],   b: [0.5,1,1,1,1,1,0,0] },
+  "F6":  { jp: "高いファ",desc: "高いファ(半開)",midi:89, step:  8, sharp: false, g: [0.5,1,1,1,1,0,0,0],   b: [0.5,1,1,1,1,0,1,0] },
+  "G6":  { jp: "高いソ",  desc: "高いソ(半開)", midi: 91, step:  9, sharp: false, g: [0.5,1,1,1,0,0,0,0],   b: [0.5,1,1,1,0,0,0,0] }
 };
 
 const PAD_NOTE_KEYS = [
   "C5","D5","E5","F5","F#5","G5","A5","A#5","B5","C6","D6","E6","F6","G6"
 ];
 
-// 日本語音名 → 科学ピッチ変換マップ
 const JP_TO_NOTE_MAP = {
   "低いド": "C5", "ド": "C5", "ど": "C5",
   "ド#": "C#5", "ド♯": "C#5",
@@ -789,7 +754,7 @@ const currSvgWrap = document.getElementById("currSvgWrap");
 const nextNoteTitle = document.getElementById("nextNoteTitle");
 const nextNoteSub = document.getElementById("nextNoteSub");
 const nextSvgWrap = document.getElementById("nextSvgWrap");
-const sequenceList = document.getElementById("sequenceList");
+const scoreScrollWrap = document.getElementById("scoreScrollWrap");
 const mainStage = document.getElementById("mainStage");
 const detectedNoteDisplay = document.getElementById("detectedNoteDisplay");
 const holdMeterFill = document.getElementById("holdMeterFill");
@@ -886,7 +851,6 @@ function loadFromUrlParams() {
  * 日本語ドレミ または 英語科学ピッチ文字列を音符配列へパース
  */
 function parseNoteText(text) {
-  // 全角スペース・カンマ・読点・改行・スラッシュで分割
   const tokens = text
     .replace(/高い\s+/g, "高い")
     .replace(/低い\s+/g, "低い")
@@ -940,7 +904,7 @@ function buildNotePad() {
 }
 
 // ==========================================
-// SVG運指図＆画面レンダリング
+// SVG運指図＆五線譜（ドレミ表記入り）レンダリング
 // ==========================================
 function createFingeringSVG(noteKey, isLarge = true) {
   const w = isLarge ? 120 : 84;
@@ -1013,39 +977,122 @@ function renderAll() {
   }
   nextSvgWrap.innerHTML = createFingeringSVG(nextKey, false);
 
-  renderSequenceList();
+  renderSheetScore();
 }
 
-function renderSequenceList() {
-  sequenceList.innerHTML = "";
+/**
+ * 五線譜（ドレミ表記入り）のSVG描画
+ */
+function renderSheetScore() {
   if (notes.length === 0) {
-    const msg = document.createElement("div");
-    msg.className = "empty-sequence-msg";
-    msg.textContent = "音符がありません。上の「📋 ドレミ文字から取込」または下の音名ボタンから追加してください。";
-    sequenceList.appendChild(msg);
+    scoreScrollWrap.innerHTML = `
+      <div class="empty-sequence-msg">
+        音符がありません。上の「📋 ドレミ文字から取込」または下の音名ボタンから追加してください。
+      </div>`;
     return;
   }
 
+  const lineGap = 12;          // 五線の線と線の間隔
+  const halfStep = lineGap / 2; // 半ステップ（線→間）の高さ = 6px
+  const topLineY = 26;         // 第5線（一番上の線：F6）のY座標
+  const bottomLineY = topLineY + lineGap * 4; // 第1線（一番下の線：E5）のY座標 = 74px
+  const leftMargin = 54;       // ト音記号エリア幅
+  const noteSpacing = 54;      // 音符1つあたりの横幅
+  const rightMargin = 28;
+  const totalWidth = Math.max(320, leftMargin + notes.length * noteSpacing + rightMargin);
+  const svgHeight = 124;
+
+  let svg = `<svg width="${totalWidth}" height="${svgHeight}" viewBox="0 0 ${totalWidth} ${svgHeight}" style="display:block;">`;
+
+  // 五線（5本の水平線）
+  for (let i = 0; i < 5; i++) {
+    const y = topLineY + i * lineGap;
+    svg += `<line x1="8" y1="${y}" x2="${totalWidth - 8}" y2="${y}" stroke="#64748b" stroke-width="1.3"/>`;
+  }
+
+  // ト音記号
+  svg += `<text x="12" y="${bottomLineY + 7}" font-size="60" font-family="serif" fill="#1e293b" style="user-select:none;">𝄞</text>`;
+
+  // 4音ごとに小節線を描画（最後が終止線）
+  for (let i = 4; i < notes.length; i += 4) {
+    const barX = leftMargin + i * noteSpacing - noteSpacing / 2;
+    svg += `<line x1="${barX}" y1="${topLineY}" x2="${barX}" y2="${bottomLineY}" stroke="#94a3b8" stroke-width="1.3"/>`;
+  }
+  // 右端の終止線
+  const endBarX = totalWidth - 10;
+  svg += `<line x1="${endBarX - 4}" y1="${topLineY}" x2="${endBarX - 4}" y2="${bottomLineY}" stroke="#475569" stroke-width="1.3"/>`;
+  svg += `<line x1="${endBarX}" y1="${topLineY}" x2="${endBarX}" y2="${bottomLineY}" stroke="#1e293b" stroke-width="3"/>`;
+
+  // 各音符の描画
   notes.forEach((nKey, i) => {
-    const def = NOTE_DEFS[nKey] || { jp: nKey };
-    const chip = document.createElement("button");
-    chip.className = "note-chip";
-    if (i < currentIndex) chip.classList.add("done");
-    if (i === currentIndex) chip.classList.add("active");
-    chip.innerHTML = `<span>${def.jp}</span><small>${nKey}</small>`;
-    chip.onclick = () => {
-      currentIndex = i;
-      holdCount = 0;
-      needSilenceBeforeNext = false;
-      renderAll();
-    };
-    sequenceList.appendChild(chip);
+    const def = NOTE_DEFS[nKey] || { jp: nKey, step: 0, sharp: false };
+    const cx = leftMargin + i * noteSpacing + noteSpacing / 2 - 4;
+    const cy = bottomLineY - def.step * halfStep;
+
+    const isDone = i < currentIndex;
+    const isActive = i === currentIndex;
+
+    const noteColor = isActive ? "#2563eb" : (isDone ? "#10b981" : "#1e293b");
+    const labelColor = isActive ? "#1d4ed8" : (isDone ? "#15803d" : "#334155");
+
+    svg += `<g class="score-note-group" data-note-idx="${i}">`;
+
+    // タップ判定＆現在位置ハイライト背景
+    if (isActive) {
+      svg += `<rect class="note-hit-bg" x="${cx - 23}" y="4" width="46" height="${svgHeight - 8}" rx="10" fill="#dbeafe" stroke="#60a5fa" stroke-width="1.5"/>`;
+    } else {
+      svg += `<rect class="note-hit-bg" x="${cx - 23}" y="4" width="46" height="${svgHeight - 8}" rx="10" fill="transparent"/>`;
+    }
+
+    // 低いド（C5 / C#5）の加線
+    if (def.step <= -2) {
+      const ledgerY = bottomLineY + lineGap;
+      svg += `<line x1="${cx - 13}" y1="${ledgerY}" x2="${cx + 13}" y2="${ledgerY}" stroke="${noteColor}" stroke-width="1.6"/>`;
+    }
+
+    // 臨時記号（♯）
+    if (def.sharp) {
+      svg += `<text x="${cx - 14}" y="${cy + 5}" font-size="14" font-weight="bold" fill="${noteColor}" text-anchor="middle">♯</text>`;
+    }
+
+    // 音符の玉（楕円を少し傾ける）
+    svg += `<ellipse cx="${cx}" cy="${cy}" rx="6.8" ry="5.0" transform="rotate(-18 ${cx} ${cy})" fill="${noteColor}"/>`;
+
+    // 音符のぼう（B5以上は下向き、A5以下は上向き）
+    if (def.step >= 4) {
+      svg += `<line x1="${cx - 6.0}" y1="${cy + 1}" x2="${cx - 6.0}" y2="${cy + 30}" stroke="${noteColor}" stroke-width="1.8"/>`;
+    } else {
+      svg += `<line x1="${cx + 6.0}" y1="${cy - 1}" x2="${cx + 6.0}" y2="${cy - 30}" stroke="${noteColor}" stroke-width="1.8"/>`;
+    }
+
+    // 下部のドレミ表記（カタカナ）
+    const fontSize = def.jp.length >= 4 ? "10.5" : (def.jp.length === 3 ? "11.5" : "13");
+    svg += `<text x="${cx}" y="112" font-size="${fontSize}" font-weight="900" fill="${labelColor}" text-anchor="middle">${def.jp}</text>`;
+
+    svg += `</g>`;
   });
 
-  const activeChip = sequenceList.querySelector(".active");
-  if (activeChip) {
-    activeChip.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-  }
+  svg += `</svg>`;
+  scoreScrollWrap.innerHTML = svg;
+
+  // 各音符のクリック（タップ）イベント登録
+  scoreScrollWrap.querySelectorAll(".score-note-group").forEach(el => {
+    el.addEventListener("click", () => {
+      const idx = parseInt(el.getAttribute("data-note-idx"), 10);
+      if (!isNaN(idx)) {
+        currentIndex = idx;
+        holdCount = 0;
+        needSilenceBeforeNext = false;
+        renderAll();
+      }
+    });
+  });
+
+  // 現在の音符が中央付近に来るよう自動横スクロール
+  const targetX = leftMargin + currentIndex * noteSpacing;
+  const visibleW = scoreScrollWrap.clientWidth || 320;
+  const desiredScroll = Math.max(0, targetX - visibleW / 2 + noteSpacing / 2);
+  scoreScrollWrap.scrollTo({ left: desiredScroll, behavior: "smooth" });
 }
 
 function advanceNote() {
