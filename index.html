@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>リコーダー練習アプリVer8.0</title>
+  <title>リコーダー練習アプリVer8.1</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -11,6 +11,8 @@
       --primary-dark: #1d4ed8;
       --accent: #10b981;
       --accent-glow: rgba(16, 185, 129, 0.35);
+      --demo: #8b5cf6;
+      --demo-dark: #7c3aed;
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #0f172a;
@@ -85,6 +87,12 @@
       background: var(--accent);
       color: #fff;
     }
+
+    .btn-demo {
+      background: var(--demo);
+      color: #fff;
+    }
+    .btn-demo:hover { background: var(--demo-dark); }
 
     .btn-danger {
       background: var(--danger);
@@ -275,6 +283,11 @@
       box-shadow: 0 0 0 5px var(--accent-glow);
     }
 
+    .stage.demo-playing {
+      border-color: var(--demo);
+      box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.25);
+    }
+
     .fingering-box {
       display: flex;
       flex-direction: column;
@@ -375,12 +388,10 @@
       text-align: center;
     }
 
-    /* マイク判定バー */
+    /* マイク判定＆お手本再生バー */
     .mic-status-bar {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       gap: 10px;
       background: #0f172a;
       color: #fff;
@@ -388,8 +399,17 @@
       border-radius: 14px;
     }
 
+    .bar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
     .detected-readout {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
     }
@@ -399,14 +419,14 @@
       border: 1px solid #334155;
       padding: 6px 14px;
       border-radius: 10px;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       font-weight: 800;
-      min-width: 130px;
+      min-width: 145px;
       text-align: center;
     }
 
     .hold-meter-wrap {
-      width: 110px;
+      width: 100px;
       height: 10px;
       background: #334155;
       border-radius: 999px;
@@ -418,6 +438,44 @@
       width: 0%;
       background: var(--accent);
       transition: width 0.05s linear;
+    }
+
+    .demo-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #1e293b;
+    }
+
+    .tempo-group {
+      display: inline-flex;
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 2px;
+      border: 1px solid #334155;
+    }
+
+    .tempo-btn {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      padding: 5px 9px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tempo-btn.active {
+      background: var(--demo);
+      color: #fff;
+    }
+
+    .demo-safety-note {
+      font-size: 0.74rem;
+      color: #c4b5fd;
+      font-weight: 700;
     }
 
     .nav-btns {
@@ -608,7 +666,7 @@
 <body>
 
 <header>
-  <h1>🪈 リコーダー練習アプリVer8.0</h1>
+  <h1>🪈 リコーダー練習アプリVer8.1</h1>
   <div class="header-actions">
     <button class="btn btn-outline btn-sm" id="btnToggleSystem">式: ジャーマン</button>
     <button class="btn btn-outline btn-sm" id="btnSettings">⚙️ マイク感度</button>
@@ -669,26 +727,39 @@
     </div>
   </div>
 
-  <!-- マイク制御＆リアルタイム判定バー -->
+  <!-- マイク制御＆お手本メロディ再生バー -->
   <div class="mic-status-bar">
-    <div class="detected-readout">
-      <button class="btn btn-accent" id="btnMicToggle">🎤 マイク開始</button>
-      <div>
-        <div style="font-size:0.72rem; color:#94a3b8;">いま聞こえている音</div>
-        <div class="detected-pill" id="detectedNoteDisplay">待機中</div>
-      </div>
-      <div>
-        <div style="font-size:0.72rem; color:#94a3b8; margin-bottom:4px;">判定ゲージ</div>
-        <div class="hold-meter-wrap">
-          <div class="hold-meter-fill" id="holdMeterFill"></div>
+    <div class="bar-row">
+      <div class="detected-readout">
+        <button class="btn btn-accent" id="btnMicToggle">🎤 マイク開始</button>
+        <div>
+          <div style="font-size:0.72rem; color:#94a3b8;">いま聞こえている音</div>
+          <div class="detected-pill" id="detectedNoteDisplay">待機中</div>
         </div>
+        <div>
+          <div style="font-size:0.72rem; color:#94a3b8; margin-bottom:4px;">判定ゲージ</div>
+          <div class="hold-meter-wrap">
+            <div class="hold-meter-fill" id="holdMeterFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-btns">
+        <button class="btn btn-outline btn-sm" id="btnPrev">◀ 戻る</button>
+        <button class="btn btn-outline btn-sm" id="btnNext">次へ ▶</button>
+        <button class="btn btn-outline btn-sm" id="btnReset">最初へ</button>
       </div>
     </div>
 
-    <div class="nav-btns">
-      <button class="btn btn-outline btn-sm" id="btnPrev">◀ 戻る</button>
-      <button class="btn btn-outline btn-sm" id="btnNext">次へ ▶</button>
-      <button class="btn btn-outline btn-sm" id="btnReset">最初へ</button>
+    <!-- お手本メロディ再生（テンポ調整＆マイク自動一時停止連動） -->
+    <div class="demo-controls">
+      <button class="btn btn-demo btn-sm" id="btnDemoToggle">🔊 お手本再生</button>
+      <div class="tempo-group" role="group" aria-label="お手本テンポ">
+        <button class="tempo-btn" data-tempo="0.7">ゆっくり (70%)</button>
+        <button class="tempo-btn active" data-tempo="1.0">ふつう (100%)</button>
+        <button class="tempo-btn" data-tempo="1.2">はやめ (120%)</button>
+      </div>
+      <span class="demo-safety-note" id="demoStatusNote">※再生中はマイクを自動一時停止します</span>
     </div>
   </div>
 
@@ -773,7 +844,7 @@
   <a href="https://sites.google.com/view/k-system-lab/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" rel="noopener">
     K-System Lab | Educational Tools &amp; System Solutions
   </a>
-  <span class="app-version">Ver8.0</span>
+  <span class="app-version">Ver8.1</span>
 </footer>
 
 <script>
@@ -849,6 +920,8 @@ let selectedDur = 1;
 
 // マイク関連
 let isMicRunning = false;
+let isMicPausedByDemo = false; // お手本再生中の一時停止フラグ
+let micResumeTimer = null;
 let audioCtx = null;
 let analyser = null;
 let micStream = null;
@@ -858,6 +931,13 @@ let holdCount = 0;
 const HOLD_TARGET = 10;
 let needSilenceBeforeNext = false;
 let overblowHideTimer = null;
+
+// お手本メロディ再生関連
+let isDemoPlaying = false;
+let demoTempoRate = 1.0; // 0.7 / 1.0 / 1.2
+let demoTimerId = null;
+let demoAudioCtx = null;
+let demoActiveOscs = [];
 
 // DOM要素
 const currNoteTitle = document.getElementById("currNoteTitle");
@@ -877,6 +957,8 @@ const presetSelect = document.getElementById("presetSelect");
 const songTitleInput = document.getElementById("songTitleInput");
 const saveSongBar = document.getElementById("saveSongBar");
 const btnDeleteSong = document.getElementById("btnDeleteSong");
+const btnDemoToggle = document.getElementById("btnDemoToggle");
+const demoStatusNote = document.getElementById("demoStatusNote");
 
 function parseScoreText(text) {
   if (!text || !text.trim()) return [];
@@ -1052,6 +1134,7 @@ function buildNotePad() {
     btn.className = "pad-btn";
     btn.innerHTML = `${def.jp}<small>${k}</small>`;
     btn.onclick = () => {
+      stopDemoPlayback();
       insertOrReplaceItem({ type: "note", key: k, dur: selectedDur });
     };
     padGrid.appendChild(btn);
@@ -1109,21 +1192,17 @@ function createFingeringSVG(noteKey, isLarge = true, compareNoteKey = null) {
 
     if (isChanged) {
       if (val === 1) {
-        // 新しく押さえる穴（赤色ハイライト）
         svg += `<circle cx="${cx}" cy="${cy}" r="${r + 3.5}" fill="none" stroke="#fca5a5" stroke-width="2.5"/>`;
         svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ef4444" stroke="#b91c1c" stroke-width="2"/>`;
       } else if (val === 0.5) {
-        // 半開（サミング）へ変化（オレンジハイライト）
         svg += `<circle cx="${cx}" cy="${cy}" r="${r + 3.5}" fill="none" stroke="#fcd34d" stroke-width="2.5"/>`;
         svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="#d97706" stroke-width="2.2"/>`;
         svg += `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} Z" fill="#f59e0b"/>`;
       } else {
-        // 指を離して開ける穴（青い破線ハイライト）
         svg += `<circle cx="${cx}" cy="${cy}" r="${r + 3}" fill="none" stroke="#93c5fd" stroke-width="2"/>`;
         svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#eff6ff" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="3.5 2.5"/>`;
       }
     } else {
-      // 変化しない穴（通常色）
       if (val === 1) {
         svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>`;
       } else if (val === 0.5) {
@@ -1197,7 +1276,7 @@ function renderAll() {
     nextDiffLegend.innerHTML = "";
   }
 
-  renderSheetScore(playIdx);
+  renderSheetScore(isDemoPlaying ? currentIndex : playIdx);
 }
 
 function createTrebleClefSVG(topLineY, lineGap) {
@@ -1288,8 +1367,8 @@ function renderSheetScore(activePlayIdx) {
 
     const hitW = item.type === "bar" ? 18 : w - 4;
     if (isCurrentPlay || isSelectedForEdit) {
-      const fillCol = isCurrentPlay ? "#dbeafe" : "#fef3c7";
-      const strokeCol = isCurrentPlay ? "#60a5fa" : "#f59e0b";
+      const fillCol = isDemoPlaying ? "#ede9fe" : (isCurrentPlay ? "#dbeafe" : "#fef3c7");
+      const strokeCol = isDemoPlaying ? "#8b5cf6" : (isCurrentPlay ? "#60a5fa" : "#f59e0b");
       svg += `<rect class="note-hit-bg" x="${cx - hitW / 2}" y="4" width="${hitW}" height="${svgHeight - 8}" rx="9" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.5"/>`;
     } else {
       svg += `<rect class="note-hit-bg" x="${cx - hitW / 2}" y="4" width="${hitW}" height="${svgHeight - 8}" rx="9" fill="transparent"/>`;
@@ -1298,7 +1377,7 @@ function renderSheetScore(activePlayIdx) {
     if (item.type === "bar") {
       svg += `<line x1="${cx}" y1="${topLineY}" x2="${cx}" y2="${bottomLineY}" stroke="#475569" stroke-width="1.6"/>`;
     } else if (item.type === "rest") {
-      const restColor = isDone ? "#10b981" : "#334155";
+      const restColor = isCurrentPlay && isDemoPlaying ? "#7c3aed" : (isDone ? "#10b981" : "#334155");
       if (item.dur >= 4) {
         svg += `<rect x="${cx - 7}" y="${topLineY + lineGap}" width="14" height="5.5" fill="${restColor}"/>`;
       } else if (item.dur >= 2) {
@@ -1313,8 +1392,8 @@ function renderSheetScore(activePlayIdx) {
     } else {
       const def = NOTE_DEFS[item.key] || { jp: item.key, step: 0, sharp: false };
       const cy = bottomLineY - def.step * halfStep;
-      const noteColor = isCurrentPlay ? "#2563eb" : (isDone ? "#10b981" : "#1e293b");
-      const labelColor = isCurrentPlay ? "#1d4ed8" : (isDone ? "#15803d" : "#334155");
+      const noteColor = isCurrentPlay ? (isDemoPlaying ? "#7c3aed" : "#2563eb") : (isDone ? "#10b981" : "#1e293b");
+      const labelColor = isCurrentPlay ? (isDemoPlaying ? "#6d28d9" : "#1d4ed8") : (isDone ? "#15803d" : "#334155");
 
       if (def.step <= -2) {
         const ledgerY = bottomLineY + lineGap;
@@ -1369,6 +1448,7 @@ function renderSheetScore(activePlayIdx) {
     el.addEventListener("click", () => {
       const idx = parseInt(el.getAttribute("data-item-idx"), 10);
       if (!isNaN(idx)) {
+        stopDemoPlayback();
         currentIndex = idx;
         holdCount = 0;
         needSilenceBeforeNext = false;
@@ -1421,6 +1501,192 @@ function hideOverblowWarning() {
   if (overblowHideTimer) clearTimeout(overblowHideTimer);
   overblowBanner.classList.remove("visible");
 }
+
+// ==========================================
+// お手本メロディ再生（Web Audio API ＆ マイク連動安全装置）
+// ==========================================
+function playRecorderSynthTone(writtenMidi, durationSec) {
+  if (!demoAudioCtx) {
+    demoAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (demoAudioCtx.state === "suspended") {
+    demoAudioCtx.resume();
+  }
+
+  // ソプラノリコーダーの実音（記譜の1オクターブ上）
+  const actualMidi = writtenMidi + 12;
+  const freq = 440 * Math.pow(2, (actualMidi - 69) / 12);
+  const now = demoAudioCtx.currentTime;
+  const soundLen = Math.max(0.12, durationSec * 0.88);
+
+  // 基音（柔らかな三角波）＋ 2倍音（わずかな息の響き）
+  const osc1 = demoAudioCtx.createOscillator();
+  const osc2 = demoAudioCtx.createOscillator();
+  const gain1 = demoAudioCtx.createGain();
+  const gain2 = demoAudioCtx.createGain();
+  const masterGain = demoAudioCtx.createGain();
+
+  osc1.type = "triangle";
+  osc1.frequency.setValueAtTime(freq, now);
+
+  osc2.type = "sine";
+  osc2.frequency.setValueAtTime(freq * 2, now);
+
+  gain1.gain.value = 0.24;
+  gain2.gain.value = 0.035;
+
+  // タンギング風の立ち上がりと自然なリリース
+  masterGain.gain.setValueAtTime(0.0001, now);
+  masterGain.gain.linearRampToValueAtTime(1.0, now + 0.035);
+  masterGain.gain.setValueAtTime(0.9, now + Math.max(0.04, soundLen - 0.06));
+  masterGain.gain.exponentialRampToValueAtTime(0.0001, now + soundLen);
+
+  osc1.connect(gain1);
+  osc2.connect(gain2);
+  gain1.connect(masterGain);
+  gain2.connect(masterGain);
+  masterGain.connect(demoAudioCtx.destination);
+
+  osc1.start(now);
+  osc2.start(now);
+  osc1.stop(now + soundLen + 0.02);
+  osc2.stop(now + soundLen + 0.02);
+
+  demoActiveOscs.push(osc1, osc2);
+  osc1.onended = () => {
+    demoActiveOscs = demoActiveOscs.filter(o => o !== osc1 && o !== osc2);
+  };
+}
+
+function stopAllDemoOscillators() {
+  demoActiveOscs.forEach(osc => {
+    try { osc.stop(); } catch (e) {}
+  });
+  demoActiveOscs = [];
+}
+
+function pauseMicForDemo() {
+  if (micResumeTimer) {
+    clearTimeout(micResumeTimer);
+    micResumeTimer = null;
+  }
+  if (isMicRunning) {
+    isMicPausedByDemo = true;
+    holdCount = 0;
+    holdMeterFill.style.width = "0%";
+    hideOverblowWarning();
+    detectedNoteDisplay.textContent = "お手本再生中";
+    detectedNoteDisplay.style.color = "#c4b5fd";
+  }
+}
+
+function resumeMicAfterDemo() {
+  if (!isMicPausedByDemo) return;
+  // スピーカーの残響が消えるのを260ms待ってからマイク判定を自動再開
+  micResumeTimer = setTimeout(() => {
+    isMicPausedByDemo = false;
+    holdCount = 0;
+    needSilenceBeforeNext = false;
+    if (isMicRunning) {
+      detectedNoteDisplay.textContent = "・・・";
+      detectedNoteDisplay.style.color = "#94a3b8";
+    }
+  }, 260);
+}
+
+function stepDemoPlayback() {
+  if (!isDemoPlaying) return;
+
+  // 小節線は0msでスキップ
+  while (currentIndex < scoreItems.length && scoreItems[currentIndex].type === "bar") {
+    currentIndex++;
+  }
+
+  // 最後まで再生完了した場合
+  if (currentIndex >= scoreItems.length) {
+    stopDemoPlayback(true);
+    return;
+  }
+
+  const item = scoreItems[currentIndex];
+  const baseBeatSec = 0.62; // 100%時の4分音符の長さ（約BPM97）
+  const stepDurationSec = ((item.dur || 1) * baseBeatSec) / demoTempoRate;
+
+  renderAll();
+
+  if (item.type === "note" && NOTE_DEFS[item.key]) {
+    playRecorderSynthTone(NOTE_DEFS[item.key].midi, stepDurationSec);
+  }
+
+  currentIndex++;
+  demoTimerId = setTimeout(stepDemoPlayback, stepDurationSec * 1000);
+}
+
+function startDemoPlayback() {
+  if (countPlayableNotes(scoreItems) === 0) {
+    alert("再生する音符がありません。");
+    return;
+  }
+  if (isDemoPlaying) return;
+
+  // 最後まで終わっている状態なら最初から再生
+  if (findNextPlayableIndex(currentIndex) >= scoreItems.length) {
+    currentIndex = findNextPlayableIndex(0);
+  }
+
+  // 安全装置：マイクが動いていたら一時停止
+  pauseMicForDemo();
+
+  isDemoPlaying = true;
+  btnDemoToggle.textContent = "⏹ お手本停止";
+  btnDemoToggle.className = "btn btn-danger btn-sm";
+  mainStage.classList.add("demo-playing");
+  demoStatusNote.textContent = isMicRunning
+    ? "🔒 安全装置作動中：マイクを一時停止して再生しています"
+    : "♪ お手本メロディを再生中...";
+
+  stepDemoPlayback();
+}
+
+function stopDemoPlayback(resetToStart = false) {
+  if (demoTimerId) {
+    clearTimeout(demoTimerId);
+    demoTimerId = null;
+  }
+  stopAllDemoOscillators();
+
+  const wasPlaying = isDemoPlaying;
+  isDemoPlaying = false;
+
+  btnDemoToggle.textContent = "🔊 お手本再生";
+  btnDemoToggle.className = "btn btn-demo btn-sm";
+  mainStage.classList.remove("demo-playing");
+  demoStatusNote.textContent = "※再生中はマイクを自動一時停止します";
+
+  if (resetToStart) {
+    currentIndex = findNextPlayableIndex(0);
+  }
+  if (wasPlaying) {
+    renderAll();
+    resumeMicAfterDemo();
+  }
+}
+
+btnDemoToggle.onclick = () => {
+  if (isDemoPlaying) {
+    stopDemoPlayback(false);
+  } else {
+    startDemoPlayback();
+  }
+};
+
+document.querySelectorAll(".tempo-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tempo-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    demoTempoRate = parseFloat(btn.getAttribute("data-tempo")) || 1.0;
+  };
+});
 
 // ==========================================
 // Web Audio API ピッチ検出
@@ -1477,6 +1743,12 @@ function midiToNoteKey(midi) {
 function detectLoop() {
   if (!isMicRunning) return;
 
+  // お手本再生中はマイク判定を完全にブロック（自己反応防止）
+  if (isDemoPlaying || isMicPausedByDemo) {
+    rafId = requestAnimationFrame(detectLoop);
+    return;
+  }
+
   const buf = new Float32Array(analyser.fftSize);
   analyser.getFloatTimeDomainData(buf);
   const { freq, rms } = autoCorrelate(buf, audioCtx.sampleRate);
@@ -1511,7 +1783,6 @@ function detectLoop() {
       holdCount = Math.max(0, holdCount - 1);
       holdMeterFill.style.width = `${(holdCount / HOLD_TARGET) * 100}%`;
 
-      // 吹きすぎ（1オクターブ裏返り / 過大音量）の視覚サイン判定
       if (!needSilenceBeforeNext && targetDef) {
         const diff = writtenMidi - targetDef.midi;
         if (diff === 12 || (targetDef.midi <= 77 && diff >= 11 && diff <= 13)) {
@@ -1530,14 +1801,22 @@ async function toggleMic() {
   const btn = document.getElementById("btnMicToggle");
   if (isMicRunning) {
     isMicRunning = false;
+    isMicPausedByDemo = false;
+    if (micResumeTimer) clearTimeout(micResumeTimer);
     if (rafId) cancelAnimationFrame(rafId);
     if (micStream) micStream.getTracks().forEach(t => t.stop());
     btn.textContent = "🎤 マイク開始";
     btn.className = "btn btn-accent";
     detectedNoteDisplay.textContent = "停止中";
+    detectedNoteDisplay.style.color = "#fff";
     holdMeterFill.style.width = "0%";
     hideOverblowWarning();
     return;
+  }
+
+  // お手本再生中なら先に停止してからマイク開始
+  if (isDemoPlaying) {
+    stopDemoPlayback(false);
   }
 
   try {
@@ -1557,6 +1836,7 @@ async function toggleMic() {
     source.connect(analyser);
 
     isMicRunning = true;
+    isMicPausedByDemo = false;
     btn.textContent = "⏹ マイク停止";
     btn.className = "btn btn-danger";
     detectLoop();
@@ -1598,6 +1878,7 @@ document.getElementById("btnImportReplace").onclick = () => {
     alert("有効な音名が見つかりませんでした。「ソ ミ 休 | レ ド レ」のように入力してください。");
     return;
   }
+  stopDemoPlayback();
   scoreItems = parsed;
   currentIndex = findNextPlayableIndex(0);
   holdCount = 0;
@@ -1615,6 +1896,7 @@ document.getElementById("btnImportAppend").onclick = () => {
     alert("有効な音名が見つかりませんでした。「ソ ミ 休 | レ ド レ」のように入力してください。");
     return;
   }
+  stopDemoPlayback();
   scoreItems = scoreItems.concat(parsed);
   renderAll();
   document.getElementById("textImportDrawer").classList.remove("open");
@@ -1626,6 +1908,7 @@ document.getElementById("btnOpenQrShare").onclick = () => {
     alert("共有する音符がありません。");
     return;
   }
+  stopDemoPlayback();
   const title = songTitleInput.value.trim() || "リコーダー練習曲";
   const baseUrl = window.location.origin + window.location.pathname;
   const serialized = serializeScoreItems(scoreItems);
@@ -1668,6 +1951,7 @@ document.getElementById("btnCopyShareUrl").onclick = async () => {
 
 // 曲の切り替え
 presetSelect.onchange = (e) => {
+  stopDemoPlayback();
   const val = e.target.value;
   if (val.startsWith("preset:")) {
     const key = val.replace("preset:", "");
@@ -1743,6 +2027,7 @@ btnDeleteSong.onclick = () => {
 
   if (!confirm(`保存済みの楽譜「${target.title}」を削除しますか？`)) return;
 
+  stopDemoPlayback();
   const filtered = savedSongs.filter(s => s.id !== id);
   storeSavedSongs(filtered);
 
@@ -1758,6 +2043,7 @@ btnDeleteSong.onclick = () => {
 document.getElementById("btnMicToggle").onclick = toggleMic;
 
 document.getElementById("btnPrev").onclick = () => {
+  stopDemoPlayback();
   for (let i = currentIndex - 1; i >= 0; i--) {
     if (scoreItems[i].type === "note") {
       currentIndex = i;
@@ -1771,6 +2057,7 @@ document.getElementById("btnPrev").onclick = () => {
 };
 
 document.getElementById("btnNext").onclick = () => {
+  stopDemoPlayback();
   const playIdx = findNextPlayableIndex(currentIndex);
   if (playIdx < scoreItems.length) {
     advanceNote();
@@ -1778,6 +2065,7 @@ document.getElementById("btnNext").onclick = () => {
 };
 
 document.getElementById("btnReset").onclick = () => {
+  stopDemoPlayback();
   currentIndex = findNextPlayableIndex(0);
   holdCount = 0;
   needSilenceBeforeNext = false;
@@ -1814,14 +2102,17 @@ document.querySelectorAll(".dur-chip").forEach(chip => {
 });
 
 document.getElementById("btnAddRest").onclick = () => {
+  stopDemoPlayback();
   insertOrReplaceItem({ type: "rest", dur: selectedDur });
 };
 
 document.getElementById("btnAddBar").onclick = () => {
+  stopDemoPlayback();
   insertOrReplaceItem({ type: "bar" });
 };
 
 document.getElementById("btnDeleteNote").onclick = () => {
+  stopDemoPlayback();
   if (scoreItems.length > 0 && currentIndex < scoreItems.length) {
     scoreItems.splice(currentIndex, 1);
     if (scoreItems.length === 0) {
