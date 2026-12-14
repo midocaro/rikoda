@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>リコーダー練習アプリVer3.1</title>
+  <title>リコーダー練習アプリVer3.2</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -444,6 +444,17 @@
       padding: 4px;
     }
 
+    .empty-sequence-msg {
+      font-size: 0.84rem;
+      color: var(--muted);
+      padding: 10px;
+      background: #f8fafc;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      width: 100%;
+      text-align: center;
+    }
+
     .note-chip {
       padding: 6px 10px;
       border-radius: 10px;
@@ -543,7 +554,7 @@
 <body>
 
 <header>
-  <h1>🪈 リコーダー練習アプリVer3.1</h1>
+  <h1>🪈 リコーダー練習アプリVer3.2</h1>
   <div class="header-actions">
     <button class="btn btn-outline btn-sm" id="btnToggleSystem">式: ジャーマン</button>
     <button class="btn btn-outline btn-sm" id="btnSettings">⚙️ マイク感度</button>
@@ -705,10 +716,10 @@
     <div class="sequence-list" id="sequenceList"></div>
 
     <div class="edit-bar" id="editBar">
-      <span style="font-size:0.82rem; font-weight:700;">選択中の音を変更:</span>
+      <span style="font-size:0.82rem; font-weight:700;" id="editModeLabel">選択中の音を変更:</span>
       <select id="editNoteSelect"></select>
       <button class="btn btn-primary btn-sm" id="btnApplyEdit">変更</button>
-      <button class="btn btn-outline btn-sm" id="btnInsertNote">＋後ろに追加</button>
+      <button class="btn btn-accent btn-sm" id="btnInsertNote">＋後ろに追加</button>
       <button class="btn btn-danger btn-sm" id="btnDeleteNote">削除</button>
     </div>
   </div>
@@ -719,7 +730,7 @@
   <a href="https://sites.google.com/view/k-system-lab/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" rel="noopener">
     K-System Lab | Educational Tools &amp; System Solutions
   </a>
-  <span class="app-version">Ver3.1</span>
+  <span class="app-version">Ver3.2</span>
 </footer>
 
 <script>
@@ -766,6 +777,7 @@ const STEP_TO_NOTE = {
 };
 
 const PRESETS = {
+  blank:   { title: "📝 白紙（0から作成）", notes: [] },
   twinkle: { title: "きらきら星", notes: ["C5","C5","G5","G5","A5","A5","G5","F5","F5","E5","E5","D5","D5","C5"] },
   tulip:   { title: "チューリップ", notes: ["C5","D5","E5","C5","D5","E5","G5","E5","D5","C5","D5","E5","D5"] },
   frog:    { title: "かえるの合唱", notes: ["C5","D5","E5","F5","E5","D5","C5","E5","F5","G5","A5","G5","F5","E5"] },
@@ -853,7 +865,7 @@ function rebuildSongSelect(selectedValue = currentSongId) {
   }
 
   const grpPreset = document.createElement("optgroup");
-  grpPreset.label = "内蔵サンプル曲";
+  grpPreset.label = "新規作成 / サンプル曲";
   Object.keys(PRESETS).forEach(k => {
     const opt = document.createElement("option");
     opt.value = `preset:${k}`;
@@ -904,12 +916,10 @@ function handleImageFileSelected(file) {
       document.getElementById("alignWorkspace").classList.add("open");
       document.getElementById("btnReopenAlign").style.display = "inline-flex";
 
-      // 狭い赤線間隔でも精密に読み取れるよう高解像度Canvasを設定
       const rect = canvasStageWrap.getBoundingClientRect();
       alignCanvas.width = Math.max(1000, Math.round(rect.width * 2));
       alignCanvas.height = Math.max(360, Math.round(rect.height * 2));
 
-      // 初期状態: 画像の横幅がCanvas横幅にぴったり収まる倍率で中央配置
       const initScale = (alignCanvas.width * 0.94) / img.width;
       imgTransform = {
         x: alignCanvas.width / 2,
@@ -926,9 +936,6 @@ function handleImageFileSelected(file) {
   reader.readAsDataURL(file);
 }
 
-/**
- * 赤い5本線のジオメトリ（スライダーで高さ・間隔を自由に調整可能）
- */
 function getStaffGeometry(w, h) {
   const heightPct = parseFloat(document.getElementById("staffHeightSlider").value);
   document.getElementById("staffHeightLabel").textContent = `${heightPct}%`;
@@ -944,9 +951,6 @@ function getStaffGeometry(w, h) {
   return { topLineY, bottomLineY, staffHeight, lineGap, startX, endX };
 }
 
-/**
- * 現在の画像変形状態と赤線間隔でOMR解析を実行
- */
 function runOMRFromAlignedView() {
   if (!loadedScoreImg) return [];
 
@@ -984,7 +988,6 @@ function runOMRFromAlignedView() {
     gray[i] = (data[idx] * 77 + data[idx + 1] * 150 + data[idx + 2] * 29) >> 8;
   }
 
-  // 積分画像による局所適応2値化
   const integral = new Uint32Array((w + 1) * (scanH + 1));
   for (let y = 0; y < scanH; y++) {
     let rowSum = 0;
@@ -1018,7 +1021,6 @@ function runOMRFromAlignedView() {
     }
   }
 
-  // 狭い五線幅でも小さな音符の玉を消さないよう厚みを自動調整
   const minThick = lineGap < 9 ? 1 : Math.max(2, Math.floor(lineGap * 0.22));
   const reqSpan = lineGap < 9 ? 3 : minThick * 2;
   const core = new Uint8Array(w * scanH);
@@ -1133,9 +1135,6 @@ function runOMRFromAlignedView() {
   return results;
 }
 
-/**
- * 位置合わせCanvasの描画
- */
 function drawAlignCanvas(runImmediately = false) {
   if (!loadedScoreImg) return;
 
@@ -1157,12 +1156,10 @@ function drawAlignCanvas(runImmediately = false) {
   const scanTop = Math.max(0, Math.floor(topLineY - lineGap * 2.2));
   const scanBottom = Math.min(h - 1, Math.floor(bottomLineY + lineGap * 2.2));
 
-  // 左右の除外ゾーン
   ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
   ctx.fillRect(0, 0, startX, h);
   ctx.fillRect(endX, 0, w - endX, h);
 
-  // 開始線・終了線（青い縦線）
   ctx.strokeStyle = "#3b82f6";
   ctx.lineWidth = 2.5;
   ctx.setLineDash([6, 4]);
@@ -1174,7 +1171,6 @@ function drawAlignCanvas(runImmediately = false) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 赤い5本線
   ctx.strokeStyle = "rgba(239, 68, 68, 0.92)";
   ctx.lineWidth = 2;
   for (let i = 0; i < 5; i++) {
@@ -1224,9 +1220,6 @@ function renderDetectedOverlay() {
   }
 }
 
-/**
- * タッチ（1本指ドラッグ / 2本指ピンチ）＆マウス操作セットアップ
- */
 function setupPinchAndDrag() {
   let isDragging = false;
   let lastMouse = { x: 0, y: 0 };
@@ -1341,7 +1334,7 @@ function createFingeringSVG(noteKey, isLarge = true) {
   const h = isLarge ? 250 : 175;
   if (!noteKey || !NOTE_DEFS[noteKey]) {
     return `<svg width="${w}" height="${h}" viewBox="0 0 120 250">
-      <text x="60" y="125" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="bold">おわり</text>
+      <text x="60" y="125" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="bold">---</text>
     </svg>`;
   }
 
@@ -1386,7 +1379,10 @@ function renderAll() {
   const currKey = notes[currentIndex];
   const nextKey = notes[currentIndex + 1];
 
-  if (currKey && NOTE_DEFS[currKey]) {
+  if (notes.length === 0) {
+    currNoteTitle.textContent = "白紙";
+    currNoteSub.textContent = "下のボタンから音符を追加";
+  } else if (currKey && NOTE_DEFS[currKey]) {
     currNoteTitle.textContent = NOTE_DEFS[currKey].jp;
     currNoteSub.textContent = `${currKey}（${NOTE_DEFS[currKey].desc}）`;
   } else {
@@ -1399,16 +1395,44 @@ function renderAll() {
     nextNoteTitle.textContent = NOTE_DEFS[nextKey].jp;
     nextNoteSub.textContent = `${nextKey}`;
   } else {
-    nextNoteTitle.textContent = "ゴール";
+    nextNoteTitle.textContent = notes.length === 0 ? "-" : "ゴール";
     nextNoteSub.textContent = "-";
   }
   nextSvgWrap.innerHTML = createFingeringSVG(nextKey, false);
 
+  updateEditBarState();
   renderSequenceList();
+}
+
+function updateEditBarState() {
+  const label = document.getElementById("editModeLabel");
+  const btnApply = document.getElementById("btnApplyEdit");
+  const btnInsert = document.getElementById("btnInsertNote");
+  const btnDel = document.getElementById("btnDeleteNote");
+
+  if (notes.length === 0) {
+    label.textContent = "1音目を追加:";
+    btnApply.style.display = "none";
+    btnInsert.textContent = "＋音符を追加";
+    btnDel.style.display = "none";
+  } else {
+    label.textContent = "選択中の音を変更:";
+    btnApply.style.display = "inline-flex";
+    btnInsert.textContent = "＋後ろに追加";
+    btnDel.style.display = "inline-flex";
+  }
 }
 
 function renderSequenceList() {
   sequenceList.innerHTML = "";
+  if (notes.length === 0) {
+    const msg = document.createElement("div");
+    msg.className = "empty-sequence-msg";
+    msg.textContent = "音符がありません。下の「＋音符を追加」から1音ずつ追加するか、「📷 楽譜を撮影する」で読み取ってください。";
+    sequenceList.appendChild(msg);
+    return;
+  }
+
   notes.forEach((nKey, i) => {
     const def = NOTE_DEFS[nKey] || { jp: nKey };
     const chip = document.createElement("button");
@@ -1671,6 +1695,9 @@ document.getElementById("btnCommitAppend").onclick = () => {
   }
   const addedKeys = detected.map(d => d.noteKey);
   notes = notes.concat(addedKeys);
+  if (notes.length === addedKeys.length) {
+    currentIndex = 0;
+  }
   renderAll();
   alert(`${addedKeys.length}音を後ろに追加しました！（合計 ${notes.length}音）`);
 };
@@ -1681,6 +1708,10 @@ presetSelect.onchange = (e) => {
   if (val.startsWith("preset:")) {
     const key = val.replace("preset:", "");
     notes = [...PRESETS[key].notes];
+    if (key === "blank") {
+      // 白紙選択時は音符追加バーを自動で開く
+      document.getElementById("editBar").classList.add("open");
+    }
   } else if (val.startsWith("saved:")) {
     const id = val.replace("saved:", "");
     const found = loadSavedSongs().find(s => s.id === id);
@@ -1697,6 +1728,10 @@ presetSelect.onchange = (e) => {
 
 // タイトルをつけて保存
 document.getElementById("btnSaveSong").onclick = () => {
+  if (notes.length === 0) {
+    alert("音符が1つもありません。音符を追加してから保存してください。");
+    return;
+  }
   const title = songTitleInput.value.trim();
   if (!title) {
     alert("曲のタイトルを入力してください。");
@@ -1792,14 +1827,24 @@ document.getElementById("btnApplyEdit").onclick = () => {
 
 document.getElementById("btnInsertNote").onclick = () => {
   const val = document.getElementById("editNoteSelect").value;
-  notes.splice(currentIndex + 1, 0, val);
+  if (notes.length === 0) {
+    notes.push(val);
+    currentIndex = 0;
+  } else {
+    notes.splice(currentIndex + 1, 0, val);
+    currentIndex++;
+  }
   renderAll();
 };
 
 document.getElementById("btnDeleteNote").onclick = () => {
-  if (notes.length > 1 && currentIndex < notes.length) {
+  if (notes.length > 0 && currentIndex < notes.length) {
     notes.splice(currentIndex, 1);
-    if (currentIndex >= notes.length) currentIndex = notes.length - 1;
+    if (notes.length === 0) {
+      currentIndex = 0;
+    } else if (currentIndex >= notes.length) {
+      currentIndex = notes.length - 1;
+    }
     renderAll();
   }
 };
