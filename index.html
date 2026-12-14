@@ -143,6 +143,29 @@
       background: #fff;
     }
 
+    /* 楽譜タイトル保存バー */
+    .save-song-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .save-song-bar input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .save-highlight {
+      background: #eff6ff;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1.5px solid #93c5fd;
+    }
+
     /* 設定ドロワー */
     #settingsPanel {
       display: none;
@@ -462,7 +485,7 @@
     </div>
   </div>
 
-  <!-- 楽譜読み込み＆曲選択 -->
+  <!-- 楽譜読み込み＆曲選択＆保存 -->
   <div class="card">
     <div class="top-controls">
       <div class="control-group">
@@ -474,13 +497,16 @@
 
       <div class="control-group">
         <span style="font-size:0.85rem; font-weight:700; color:var(--muted);">練習曲:</span>
-        <select id="presetSelect">
-          <option value="twinkle">きらきら星</option>
-          <option value="tulip">チューリップ</option>
-          <option value="frog">かえるの合唱</option>
-          <option value="mary">メリーさんのひつじ</option>
-        </select>
+        <select id="presetSelect"></select>
       </div>
+    </div>
+
+    <!-- タイトルをつけて保存バー -->
+    <div class="save-song-bar" id="saveSongBar">
+      <span style="font-size:0.82rem; font-weight:700; color:var(--muted);">曲名:</span>
+      <input type="text" id="songTitleInput" placeholder="タイトルを入力して保存（例：エーデルワイス）" />
+      <button class="btn btn-primary btn-sm" id="btnSaveSong">💾 保存</button>
+      <button class="btn btn-danger btn-sm" id="btnDeleteSong" style="display:none;">🗑️ 削除</button>
     </div>
   </div>
 
@@ -585,15 +611,18 @@ const NOTE_DEFS = {
 };
 
 const PRESETS = {
-  twinkle: ["C5","C5","G5","G5","A5","A5","G5","F5","F5","E5","E5","D5","D5","C5"],
-  tulip:   ["C5","D5","E5","C5","D5","E5","G5","E5","D5","C5","D5","E5","D5"],
-  frog:    ["C5","D5","E5","F5","E5","D5","C5","E5","F5","G5","A5","G5","F5","E5"],
-  mary:    ["E5","D5","C5","D5","E5","E5","E5","D5","D5","D5","E5","G5","G5"]
+  twinkle: { title: "きらきら星", notes: ["C5","C5","G5","G5","A5","A5","G5","F5","F5","E5","E5","D5","D5","C5"] },
+  tulip:   { title: "チューリップ", notes: ["C5","D5","E5","C5","D5","E5","G5","E5","D5","C5","D5","E5","D5"] },
+  frog:    { title: "かえるの合唱", notes: ["C5","D5","E5","F5","E5","D5","C5","E5","F5","G5","A5","G5","F5","E5"] },
+  mary:    { title: "メリーさんのひつじ", notes: ["E5","D5","C5","D5","E5","E5","E5","D5","D5","D5","E5","G5","G5"] }
 };
+
+const SAVED_SONGS_KEY = "recorder_saved_songs_v1";
 
 // アプリ状態
 let systemType = "g"; // "g" = ジャーマン, "b" = バロック
-let notes = [...PRESETS.twinkle];
+let notes = [...PRESETS.twinkle.notes];
+let currentSongId = "preset:twinkle";
 let currentIndex = 0;
 let isMicRunning = false;
 let audioCtx = null;
@@ -617,6 +646,80 @@ const sequenceList = document.getElementById("sequenceList");
 const mainStage = document.getElementById("mainStage");
 const detectedNoteDisplay = document.getElementById("detectedNoteDisplay");
 const holdMeterFill = document.getElementById("holdMeterFill");
+const presetSelect = document.getElementById("presetSelect");
+const songTitleInput = document.getElementById("songTitleInput");
+const saveSongBar = document.getElementById("saveSongBar");
+const btnDeleteSong = document.getElementById("btnDeleteSong");
+
+// 保存済み楽譜の読み書き
+function loadSavedSongs() {
+  try {
+    const raw = localStorage.getItem(SAVED_SONGS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function storeSavedSongs(list) {
+  localStorage.setItem(SAVED_SONGS_KEY, JSON.stringify(list));
+}
+
+// 練習曲プルダウンの再構築
+function rebuildSongSelect(selectedValue = currentSongId) {
+  presetSelect.innerHTML = "";
+
+  // 読み取り直後の未保存状態用オプション
+  if (selectedValue === "unsaved") {
+    const optUnsaved = document.createElement("option");
+    optUnsaved.value = "unsaved";
+    optUnsaved.textContent = "📷 読み取った楽譜（未保存）";
+    presetSelect.appendChild(optUnsaved);
+  }
+
+  // 保存済み楽譜グループ
+  const savedSongs = loadSavedSongs();
+  if (savedSongs.length > 0) {
+    const grpSaved = document.createElement("optgroup");
+    grpSaved.label = "★ 保存した楽譜";
+    savedSongs.forEach(song => {
+      const opt = document.createElement("option");
+      opt.value = `saved:${song.id}`;
+      opt.textContent = `${song.title}（${song.notes.length}音）`;
+      grpSaved.appendChild(opt);
+    });
+    presetSelect.appendChild(grpSaved);
+  }
+
+  // 内蔵サンプル曲グループ
+  const grpPreset = document.createElement("optgroup");
+  grpPreset.label = "内蔵サンプル曲";
+  Object.keys(PRESETS).forEach(k => {
+    const opt = document.createElement("option");
+    opt.value = `preset:${k}`;
+    opt.textContent = PRESETS[k].title;
+    grpPreset.appendChild(opt);
+  });
+  presetSelect.appendChild(grpPreset);
+
+  presetSelect.value = selectedValue;
+  currentSongId = selectedValue;
+
+  // 削除ボタンとタイトル欄の状態同期
+  if (selectedValue.startsWith("saved:")) {
+    const id = selectedValue.replace("saved:", "");
+    const target = savedSongs.find(s => s.id === id);
+    if (target) {
+      songTitleInput.value = target.title;
+      btnDeleteSong.style.display = "inline-flex";
+    }
+  } else if (selectedValue.startsWith("preset:")) {
+    songTitleInput.value = "";
+    btnDeleteSong.style.display = "none";
+  } else {
+    btnDeleteSong.style.display = "none";
+  }
+}
 
 // 初期化
 function init() {
@@ -631,6 +734,7 @@ function init() {
     editSelect.appendChild(opt);
   });
 
+  rebuildSongSelect("preset:twinkle");
   renderAll();
 }
 
@@ -910,7 +1014,6 @@ async function resolveModelCandidates(apiKey) {
 
     if (usable.length === 0) return fallbackList;
 
-    // Flash系モデルを優先順位順に並べる
     const priorityKeywords = [
       "gemini-3-flash",
       "gemini-2.5-flash",
@@ -990,9 +1093,7 @@ async function analyzeScoreImage(file) {
         const errBody = await res.json().catch(() => ({}));
         const detail = errBody?.error?.message || `HTTP ${res.status}`;
         lastError = new Error(`${modelName}: ${detail}`);
-        // 404（モデル未対応）の場合は次の候補モデルを自動試行
         if (res.status === 404) continue;
-        // 400/403などAPIキー自体のエラーは即座に通知
         throw lastError;
       }
     }
@@ -1014,8 +1115,18 @@ async function analyzeScoreImage(file) {
     currentIndex = 0;
     holdCount = 0;
     needSilenceBeforeNext = false;
+
+    // 仮タイトルをセットして保存欄を強調
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    songTitleInput.value = `読取楽譜 ${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    rebuildSongSelect("unsaved");
+    saveSongBar.classList.add("save-highlight");
+    setTimeout(() => saveSongBar.classList.remove("save-highlight"), 2500);
+
     renderAll();
-    alert(`${notes.length}個の音符を読み取りました！`);
+    songTitleInput.focus();
+    songTitleInput.select();
   } catch (err) {
     alert("読み取りに失敗しました:\n" + err.message);
   } finally {
@@ -1084,11 +1195,79 @@ document.getElementById("btnToggleSystem").onclick = (e) => {
   renderAll();
 };
 
-document.getElementById("presetSelect").onchange = (e) => {
-  notes = [...PRESETS[e.target.value]];
+// 曲の切り替え
+presetSelect.onchange = (e) => {
+  const val = e.target.value;
+  if (val.startsWith("preset:")) {
+    const key = val.replace("preset:", "");
+    notes = [...PRESETS[key].notes];
+  } else if (val.startsWith("saved:")) {
+    const id = val.replace("saved:", "");
+    const found = loadSavedSongs().find(s => s.id === id);
+    if (found) {
+      notes = [...found.notes];
+    }
+  }
   currentIndex = 0;
   holdCount = 0;
   needSilenceBeforeNext = false;
+  rebuildSongSelect(val);
+  renderAll();
+};
+
+// タイトルをつけて保存（同名があれば上書き確認）
+document.getElementById("btnSaveSong").onclick = () => {
+  const title = songTitleInput.value.trim();
+  if (!title) {
+    alert("曲のタイトルを入力してください。");
+    songTitleInput.focus();
+    return;
+  }
+
+  const savedSongs = loadSavedSongs();
+  const existingIdx = savedSongs.findIndex(s => s.title === title);
+
+  let targetId;
+  if (existingIdx >= 0) {
+    if (!confirm(`「${title}」はすでに保存されています。現在の音符データで上書きしますか？`)) {
+      return;
+    }
+    savedSongs[existingIdx].notes = [...notes];
+    savedSongs[existingIdx].updatedAt = Date.now();
+    targetId = savedSongs[existingIdx].id;
+  } else {
+    targetId = String(Date.now());
+    savedSongs.unshift({
+      id: targetId,
+      title,
+      notes: [...notes],
+      updatedAt: Date.now()
+    });
+  }
+
+  storeSavedSongs(savedSongs);
+  rebuildSongSelect(`saved:${targetId}`);
+  alert(`「${title}」を保存しました！`);
+};
+
+// 保存済み楽譜の削除
+btnDeleteSong.onclick = () => {
+  if (!currentSongId.startsWith("saved:")) return;
+  const id = currentSongId.replace("saved:", "");
+  const savedSongs = loadSavedSongs();
+  const target = savedSongs.find(s => s.id === id);
+  if (!target) return;
+
+  if (!confirm(`保存済みの楽譜「${target.title}」を削除しますか？`)) return;
+
+  const filtered = savedSongs.filter(s => s.id !== id);
+  storeSavedSongs(filtered);
+
+  notes = [...PRESETS.twinkle.notes];
+  currentIndex = 0;
+  holdCount = 0;
+  needSilenceBeforeNext = false;
+  rebuildSongSelect("preset:twinkle");
   renderAll();
 };
 
